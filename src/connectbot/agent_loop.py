@@ -1,13 +1,20 @@
 """
-One Claude tool loop per question.
+Two calls per question (plan revision R1).
 
-Each question is a fresh conversation: earlier exchanges are replayed as plain
-text, and inside the loop every response is appended verbatim, so the request
-history only ever grows (Claude Opus 5.5's history-editing check is enforced on
-this account). Tools run through the GET-only clients and the money gate; only
-tools offered for this audience ever run. Claude finishes with submit_answer;
-the renderer fills KPI and table values from the evidence, and the bot adds its
-own labels.
+1. Plan: Haiku reads a one-line index of the tools offered to this audience and
+   returns the calls to make as JSON.
+2. Fetch: code runs those calls in parallel through the GET-only clients and the
+   money gate. Each result becomes an Evidence item with a key.
+3. Explain: Sonnet gets the question and every gated result and calls
+   submit_answer. It may say what data is still missing (fetch_more, once: the
+   planner picks those calls too) or record a gap (report_gap). It never sees
+   the tool list. The renderer fills KPI and table values from the evidence,
+   the number check bounces an invented figure once, and the bot adds its own
+   labels.
+
+All math happens in Core and FastAPI; the model only chooses calls and explains.
+Only offered tools ever run, parameters are type-checked before any request,
+and the explainer conversation is append-only.
 """
 
 from __future__ import annotations
@@ -16,6 +23,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -24,25 +32,34 @@ from slack_sdk.models.blocks import Block, SectionBlock
 
 from .answer_renderer import render
 from .answer_spec import SUBMIT_ANSWER_TOOL, AnswerSpec, Evidence, parse_answer_spec, resolve_path
-from .catalog import Entry, tool_definitions
-from .claude_client import CODE_EXECUTION_TOOL, ClaudeClient, ClaudeRequestError, ClaudeUnavailable
+from .catalog import Entry
+from .claude_client import ClaudeClient, ClaudeRequestError, ClaudeUnavailable
 from .config import BotSettings
 from .core_client import CoreClient
 from .gate import Audience, apply_gate
 from .grounding import ungrounded_numbers
 from .labels import footer_lines
-from .prompt import REPORT_GAP_TOOL, system_prompt, user_turn
+from .prompt import (
+    FETCH_MORE_TOOL,
+    MAX_CALLS,
+    REPORT_GAP_TOOL,
+    calls_schema,
+    more_turn,
+    planner_system,
+    system_prompt,
+    user_turn,
+)
 from .question_log import QuestionLog
-from .readonly_http import fill_path
+from .readonly_http import DataResponse, fill_path
+from .usage import Spend
 from .v2_client import V2Client
 
 logger = logging.getLogger(__name__)
 
 Outcome = Literal["answered", "worked_out", "no_data", "no_endpoint", "error"]
 
-MAX_RESULT_CHARS = 60_000
-MAX_BOUNCES = 2
-_CODE_RESULT_TYPES = {"code_execution_tool_result", "bash_code_execution_tool_result"}
+EVIDENCE_CHARS = 15_000
+MAX_BOUNCES = 1
 _JSON_TYPES: dict[str, type | tuple[type, ...]] = {
     "string": str,
     "integer": int,
@@ -56,6 +73,8 @@ TOO_LONG = (
     "That question took too long to work out. Try narrowing it (a shorter date range, or one header or customer)."
 )
 REFUSED = "Sorry, I can't help with that one."
+NO_DATA_FETCHED = "No data was fetched for this question."
+NO_MORE = "There are no more fetches for this question; answer with what you have, or report_gap."
 
 
 @dataclass
@@ -79,29 +98,32 @@ class _Turn:
     question: str
     audience: Audience
     started: float
+    context: str = ""
+    spend: Spend = field(default_factory=Spend)
     evidence: dict[str, Evidence] = field(default_factory=dict)
     counters: dict[str, int] = field(default_factory=dict)
     tools_called: list[str] = field(default_factory=list)
     calls: list[dict[str, Any]] = field(default_factory=list)
     gaps: list[dict[str, Any]] = field(default_factory=list)
-    code_ran: bool = False
-    programmatic_rows: int = 0
     bounces: int = 0
-    tool_executions: int = 0
     rounds: int = 0
+    fetched_more: bool = False
 
     def next_key(self, name: str) -> str:
         self.counters[name] = self.counters.get(name, 0) + 1
         return f"{name}#{self.counters[name]}"
 
-    @property
-    def worked_out_rows(self) -> int | None:
-        return self.programmatic_rows if self.code_ran else None
+
+@dataclass
+class _Call:
+    entry: Entry
+    params: dict[str, Any]
 
 
 class Agent:
     def __init__(
         self,
+        planner: ClaudeClient,
         claude: ClaudeClient,
         core: CoreClient,
         v2: V2Client,
@@ -110,6 +132,7 @@ class Agent:
         question_log: QuestionLog,
         clock: Callable[[], datetime] = datetime.now,
     ) -> None:
+        self._planner = planner
         self._claude = claude
         self._core = core
         self._v2 = v2
@@ -117,9 +140,15 @@ class Agent:
         self._settings = settings
         self._log = question_log
         self._clock = clock
-        fixed = [REPORT_GAP_TOOL, SUBMIT_ANSWER_TOOL, CODE_EXECUTION_TOOL]
-        self._tools = {sales: tool_definitions(list(entries), sales) + fixed for sales in (False, True)}
-        self._system = {sales: system_prompt(list(entries), sales) for sales in (False, True)}
+        listed = list(entries)
+        self._plan_system = {sales: planner_system(listed, sales) for sales in (False, True)}
+        self._plan_schema = {sales: calls_schema(listed, sales) for sales in (False, True)}
+        self._system = system_prompt()
+        self._tools = [SUBMIT_ANSWER_TOOL, REPORT_GAP_TOOL, FETCH_MORE_TOOL]
+        self._offered = {
+            sales: set(self._plan_schema[sales]["properties"]["calls"]["items"]["properties"]["tool"]["enum"])
+            for sales in (False, True)
+        }
 
     # --- public -----------------------------------------------------------
 
@@ -140,23 +169,34 @@ class Agent:
             tools=turn.tools_called,
             outcome=result.outcome,
             gaps=turn.gaps,
-            worked_out_rows=turn.worked_out_rows,
+            worked_out_rows=None,
             seconds=time.monotonic() - turn.started,
+            spend=turn.spend.as_dict(),
+        )
+        logger.info(
+            "Answered (%s) in %.1fs, %s Claude calls, ~$%.4f",
+            result.outcome,
+            time.monotonic() - turn.started,
+            turn.spend.calls,
+            turn.spend.dollars,
         )
         return result
 
-    # --- the loop ---------------------------------------------------------
+    # --- the three steps ----------------------------------------------------
 
     def _run(self, turn: _Turn, history: Sequence[tuple[str, str]]) -> AgentResult:
-        messages: list[Any] = []
-        for asked, answered in history:
-            messages.append({"role": "user", "content": asked})
-            messages.append({"role": "assistant", "content": answered})
-        messages.append({"role": "user", "content": user_turn(turn.question, turn.audience, self._clock())})
-        system = self._system[turn.audience.sales]
-        tools = self._tools[turn.audience.sales]
-        offered = {t["name"] for t in tools}
-        container: str | None = None
+        context = turn.context = user_turn(turn.question, turn.audience, self._clock(), history)
+        planned = self._plan(turn, context)
+        notes = self._fetch(turn, planned)
+        data = "\n\n".join(notes) if notes else NO_DATA_FETCHED
+        messages: list[Any] = [
+            {
+                "role": "user",
+                "content": f"{context}\n\nData fetched for this question (already filtered for this asker):\n\n{data}",
+            }
+        ]
+        system = self._system
+        tools = self._tools
 
         while True:
             if turn.rounds >= self._settings.claude_max_rounds:
@@ -164,18 +204,16 @@ class Agent:
             if time.monotonic() - turn.started > self._settings.claude_deadline_seconds:
                 raise _Stop(TOO_LONG)
             turn.rounds += 1
-            response = self._claude.create(system=system, tools=tools, messages=messages, container=container)
-            if getattr(response, "container", None):
-                container = response.container.id
+            response = self._claude.create(system=system, tools=tools, messages=messages)
+            turn.spend.add(self._claude.model, getattr(response, "usage", None))
             messages.append({"role": "assistant", "content": response.content})
-            self._read_code_results(turn, response.content)
 
             if response.stop_reason == "refusal":
                 raise _Stop(REFUSED)
-            if response.stop_reason == "pause_turn":
-                continue
             if response.stop_reason == "max_tokens":
                 raise _Stop(TOO_LONG)
+            if response.stop_reason == "pause_turn":
+                continue
 
             uses = [b for b in response.content if b.type == "tool_use"]
             if not uses:
@@ -192,99 +230,103 @@ class Agent:
                     else:
                         results.append(outcome)
                 elif block.name == "report_gap":
-                    turn.gaps.append({k: str(v) for k, v in dict(block.input).items()})
+                    turn.gaps.append({k: str(v) for k, v in dict(block.input or {}).items()})
                     results.append(_tool_result(block.id, "logged"))
-                elif block.name not in offered or block.name not in self._entries:
-                    results.append(_tool_result(block.id, f"tool {block.name!r} is not offered", error=True))
+                elif block.name == "fetch_more":
+                    results.append(self._fetch_more(turn, block))
                 else:
-                    results.append(self._call_tool(turn, block))
+                    results.append(_tool_result(block.id, f"tool {block.name!r} is not offered", error=True))
             if final is not None:
                 return final
             messages.append({"role": "user", "content": results})
 
-    # --- tools --------------------------------------------------------------
+    def _plan(self, turn: _Turn, context: str) -> list[Any]:
+        response = self._planner.create(
+            system=self._plan_system[turn.audience.sales],
+            messages=[{"role": "user", "content": context}],
+            output_format=self._plan_schema[turn.audience.sales],
+        )
+        turn.spend.add(self._planner.model, getattr(response, "usage", None))
+        if response.stop_reason == "refusal":
+            return []
+        text = "".join(b.text for b in response.content if b.type == "text")
+        try:
+            calls = json.loads(text).get("calls")
+        except (ValueError, AttributeError):
+            logger.warning("Planner reply was not JSON; answering without data")
+            return []
+        return list(calls)[:MAX_CALLS] if isinstance(calls, list) else []
 
-    def _call_tool(self, turn: _Turn, block: Any) -> dict[str, Any]:
-        turn.tool_executions += 1
-        if turn.tool_executions > self._settings.claude_max_tool_calls:
-            raise _Stop(TOO_LONG)
-        entry = self._entries[block.name]
-        tool_input = dict(block.input or {})
-        from_code = getattr(getattr(block, "caller", None), "type", "direct") != "direct"
-        problem = _validate(entry, tool_input)
+    def _fetch_more(self, turn: _Turn, block: Any) -> dict[str, Any]:
+        if turn.fetched_more:
+            return _tool_result(block.id, NO_MORE, error=True)
+        turn.fetched_more = True
+        need = str(dict(block.input or {}).get("need", "")).strip()
+        notes = self._fetch(turn, self._plan(turn, more_turn(turn.context, turn.calls, need)))
+        return _tool_result(block.id, "\n\n".join(notes) if notes else NO_DATA_FETCHED)
+
+    # --- fetching -------------------------------------------------------------
+
+    def _fetch(self, turn: _Turn, planned: list[Any]) -> list[str]:
+        """Run planned calls (offered, valid ones in parallel); one note per call, in order."""
+        prepared: list[_Call | str] = [self._prepare(turn, raw) for raw in planned]
+        runnable = [c for c in prepared if isinstance(c, _Call)]
+        with ThreadPoolExecutor(max_workers=max(1, len(runnable))) as pool:
+            responses = list(pool.map(self._get, runnable))
+        by_call = dict(zip(map(id, runnable), responses, strict=True))
+        notes: list[str] = []
+        for item in prepared:
+            if isinstance(item, str):
+                notes.append(item)
+            else:
+                response, seconds = by_call[id(item)]
+                notes.append(self._record(turn, item, response, seconds))
+        return notes
+
+    def _prepare(self, turn: _Turn, raw: Any) -> _Call | str:
+        name = str(raw.get("tool", "")) if isinstance(raw, dict) else ""
+        if name not in self._offered[turn.audience.sales] or name not in self._entries:
+            return f"[error] {name or '?'}: tool is not offered to this asker"
+        entry = self._entries[name]
+        params, problem = _convert(entry, raw.get("params"))
+        if problem is None:
+            problem = _validate(entry, params)
         if problem:
-            return _tool_result(block.id, problem, error=True)
+            return f"[error] {name}: {problem}"
+        return _Call(entry=entry, params=params)
 
-        path_values = {p.name: tool_input.pop(p.name) for p in entry.params if p.in_path}
-        client: CoreClient | V2Client = self._core if entry.source == "core" else self._v2
+    def _get(self, call: _Call) -> tuple[DataResponse, float]:
+        params = dict(call.params)
+        path_values = {p.name: params.pop(p.name) for p in call.entry.params if p.in_path}
+        client: CoreClient | V2Client = self._core if call.entry.source == "core" else self._v2
         started = time.monotonic()
-        response = client.get(fill_path(entry.path, path_values), tool_input)
-        seconds = time.monotonic() - started
-        turn.tools_called.append(entry.name)
+        response = client.get(fill_path(call.entry.path, path_values), params)
+        return response, time.monotonic() - started
 
+    def _record(self, turn: _Turn, call: _Call, response: DataResponse, seconds: float) -> str:
+        entry = call.entry
+        turn.tools_called.append(entry.name)
+        shown_params = json.dumps(call.params, default=str)
         if response.status != 200 or response.error:
-            logger.info("Tool %s %s -> %s %s %.2fs", entry.name, tool_input, response.status, response.error, seconds)
-            turn.calls.append({"tool": entry.name, "params": tool_input, "status": response.status, "rows": 0})
+            logger.info("Tool %s %s -> %s %s %.2fs", entry.name, call.params, response.status, response.error, seconds)
+            turn.calls.append({"tool": entry.name, "params": call.params, "status": response.status, "rows": 0})
             body: dict[str, Any] = {"error": response.error or "failed", "status": response.status}
             if isinstance(response.body, dict):
                 for key in ("title", "detail", "allowed", "errors"):
                     if key in response.body:
                         body[key] = response.body[key]
-            return _tool_result(block.id, json.dumps(body), error=True)
+            return f"[error] {entry.name} {shown_params}: {json.dumps(body, default=str)}"
 
         gated = apply_gate(entry, response.body, turn.audience)
         rows = _row_count(entry, gated)
         key = turn.next_key(entry.name)
+        as_of = _as_of(entry, gated, response.fetched_at)
         turn.evidence[key] = Evidence(
-            key=key,
-            tool=entry.name,
-            source=entry.source,
-            params={**path_values, **tool_input},
-            data=gated,
-            as_of=_as_of(entry, gated, response.fetched_at),
-            rows=rows,
+            key=key, tool=entry.name, source=entry.source, params=dict(call.params), data=gated, as_of=as_of, rows=rows
         )
-        if from_code:
-            turn.programmatic_rows += rows
-        logger.info(
-            "Tool %s %s -> 200 rows=%s %.2fs%s", entry.name, tool_input, rows, seconds, " (code)" if from_code else ""
-        )
-        turn.calls.append(
-            {
-                "tool": entry.name,
-                "params": {**path_values, **tool_input},
-                "status": 200,
-                "rows": rows,
-                "key": key,
-                "from_code": from_code,
-            }
-        )
-        payload = json.dumps({"evidence_key": key, "data": gated}, ensure_ascii=False, default=str)
-        if len(payload) > MAX_RESULT_CHARS:
-            payload = _truncate(key, entry, gated)
-        return _tool_result(block.id, payload)
-
-    def _read_code_results(self, turn: _Turn, content: list[Any]) -> None:
-        for block in content:
-            if block.type == "server_tool_use" or (
-                block.type == "tool_use" and getattr(getattr(block, "caller", None), "type", "direct") != "direct"
-            ):
-                turn.code_ran = True
-            elif block.type in _CODE_RESULT_TYPES:
-                turn.code_ran = True
-                stdout = getattr(getattr(block, "content", None), "stdout", None) or ""
-                parsed = _last_json_line(stdout)
-                if parsed is not None:
-                    key = turn.next_key("computed")
-                    turn.evidence[key] = Evidence(
-                        key=key,
-                        tool="code_execution",
-                        source="computed",
-                        params={},
-                        data=parsed,
-                        as_of=self._clock().isoformat(timespec="seconds"),
-                        rows=1,
-                    )
+        logger.info("Tool %s %s -> 200 rows=%s %.2fs", entry.name, call.params, rows, seconds)
+        turn.calls.append({"tool": entry.name, "params": call.params, "status": 200, "rows": rows, "key": key})
+        return f"[{key}] {entry.name} {shown_params}, as of {as_of}, {rows} rows:\n{_shrink(entry, gated)}"
 
     # --- finishing ----------------------------------------------------------
 
@@ -296,8 +338,8 @@ class Agent:
         if missing and turn.bounces < MAX_BOUNCES:
             turn.bounces += 1
             note = (
-                f"These numbers are not in any tool result or code output: {', '.join(missing)}. "
-                "Name the evidence field instead, work the figure out in code, or leave it out."
+                f"These numbers are not in any fetched result: {', '.join(missing)}. "
+                "Name the evidence field instead, or leave them out."
             )
             return _tool_result(block.id, note, error=True)
         return self._render(turn, spec, ungrounded=bool(missing))
@@ -308,12 +350,10 @@ class Agent:
         return self._render(turn, spec, ungrounded=bool(missing))
 
     def _render(self, turn: _Turn, spec: AnswerSpec, ungrounded: bool) -> AgentResult:
-        lines = footer_lines(spec, turn.evidence, turn.question, turn.worked_out_rows, ungrounded, self._clock().date())
+        lines = footer_lines(spec, turn.evidence, turn.question, None, ungrounded, self._clock().date())
         text, blocks = render(spec, turn.evidence, lines)
         if turn.gaps:
             outcome: Outcome = "no_endpoint"
-        elif turn.worked_out_rows is not None:
-            outcome = "worked_out"
         elif spec.status == "no_data":
             outcome = "no_data"
         else:
@@ -340,14 +380,17 @@ class Agent:
     def _dev(self, turn: _Turn, outcome: Outcome) -> dict[str, Any]:
         return {
             "model": self._claude.model,
+            "planner": self._planner.model,
             "effort": self._claude.effort,
             "outcome": outcome,
             "rounds": turn.rounds,
             "calls": turn.calls,
             "evidence_keys": list(turn.evidence),
-            "worked_out_rows": turn.worked_out_rows,
+            "worked_out_rows": None,
             "gaps": turn.gaps,
             "bounces": turn.bounces,
+            "fetched_more": turn.fetched_more,
+            "spend": turn.spend.as_dict(),
             "seconds": round(time.monotonic() - turn.started, 2),
         }
 
@@ -360,6 +403,36 @@ def _tool_result(use_id: str, content: str, error: bool = False) -> dict[str, An
     if error:
         result["is_error"] = True
     return result
+
+
+def _convert(entry: Entry, raw_params: Any) -> tuple[dict[str, Any], str | None]:
+    """[{"name", "value": str}] -> typed params. Blank values are dropped."""
+    known = {p.name: p for p in entry.params}
+    params: dict[str, Any] = {}
+    for pair in raw_params if isinstance(raw_params, list) else []:
+        if not isinstance(pair, dict):
+            continue
+        name, value = str(pair.get("name", "")), pair.get("value")
+        if name not in known:
+            return {}, f"unknown parameter {name!r}; allowed are {sorted(known)}"
+        if value is None or str(value).strip() == "":
+            continue
+        text = str(value).strip()
+        kind = known[name].type
+        try:
+            if kind == "integer":
+                params[name] = int(text)
+            elif kind == "number":
+                params[name] = float(text)
+            elif kind == "boolean":
+                if text.lower() not in ("true", "false"):
+                    raise ValueError(text)
+                params[name] = text.lower() == "true"
+            else:
+                params[name] = text
+        except ValueError:
+            return {}, f"parameter {name!r} must be a {kind}"
+    return params, None
 
 
 def _validate(entry: Entry, tool_input: dict[str, Any]) -> str | None:
@@ -398,44 +471,23 @@ def _as_of(entry: Entry, data: Any, fetched_at: datetime) -> str:
             for key in ("loadedAt", "capturedAt"):
                 if isinstance(where.get(key), str):
                     return str(where[key])
-    return fetched_at.isoformat()
+    return fetched_at.isoformat(timespec="seconds")
 
 
-def _last_json_line(stdout: str) -> dict[str, Any] | None:
-    for line in reversed(stdout.strip().splitlines()):
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            parsed = json.loads(line)
-        except json.JSONDecodeError:
-            return None
-        return parsed if isinstance(parsed, dict) else None
-    return None
-
-
-def _truncate(key: str, entry: Entry, data: Any) -> str:
-    hint = "page with page/perPage, narrow the filters, or read it in code execution"
-    if entry.rows and isinstance(data, dict):
-        rows = resolve_path(data, entry.rows)
+def _shrink(entry: Entry, data: Any) -> str:
+    """Gated data as JSON, cut to EVIDENCE_CHARS by halving the entry's row list."""
+    text = json.dumps(data, ensure_ascii=False, default=str)
+    if len(text) <= EVIDENCE_CHARS:
+        return text
+    if entry.rows and isinstance(data, dict) and "." not in entry.rows:
+        rows = data.get(entry.rows)
         if isinstance(rows, list):
             kept = list(rows)
-            while kept:
-                kept = kept[: max(1, len(kept) // 2)] if len(kept) > 1 else []
-                shown = dict(data)
-                shown[entry.rows.split(".")[0]] = kept if "." not in entry.rows else data[entry.rows.split(".")[0]]
-                payload = json.dumps(
-                    {
-                        "evidence_key": key,
-                        "data": shown,
-                        "truncated": True,
-                        "rows_shown": len(kept),
-                        "rows_total": len(rows),
-                        "hint": hint,
-                    },
-                    ensure_ascii=False,
-                    default=str,
-                )
-                if len(payload) <= MAX_RESULT_CHARS:
-                    return payload
-    return json.dumps({"evidence_key": key, "truncated": True, "hint": hint})
+            while len(kept) > 1:
+                kept = kept[: len(kept) // 2]
+                shown = json.dumps({**data, entry.rows: kept}, ensure_ascii=False, default=str)
+                if len(shown) <= EVIDENCE_CHARS:
+                    return (
+                        f"{shown}\n(showing the first {len(kept)} of {len(rows)} rows; narrow the filters for the rest)"
+                    )
+    return text[:EVIDENCE_CHARS] + "\n(cut short; narrow the filters for the rest)"

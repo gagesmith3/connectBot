@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 _LOADING_FRAMES = (".", "..", "...")
 _DEV_PREFIX = "[DEV]"
 _DEV_FULL_PREFIX = "[DEV FULL]"
+PLANNER_MAX_TOKENS = 2000
 CRASHED = "Something went wrong answering that; the error is logged. Try again, or rephrase."
 
 
@@ -57,6 +58,9 @@ def build_agent(
             settings.fastapi_base_url, settings.fastapi_api_key, timeout_seconds=settings.data_timeout_seconds
         )
     return Agent(
+        planner=ClaudeClient(
+            sdk, model=settings.planner_model, effort="low", thinking=False, max_tokens=PLANNER_MAX_TOKENS
+        ),
         claude=ClaudeClient(sdk, model=settings.claude_model, effort=settings.claude_effort),
         core=core,
         v2=v2,

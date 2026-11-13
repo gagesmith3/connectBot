@@ -35,11 +35,11 @@ class BotSettings:
         ssl_cert_file: str | None = None,
         ssl_key_file: str | None = None,
         anthropic_api_key: str = "",
-        claude_model: str = "claude-opus-5-5",
-        claude_effort: str = "medium",
-        claude_max_rounds: int = 12,
-        claude_max_tool_calls: int = 60,
-        claude_deadline_seconds: float = 240.0,
+        claude_model: str = "claude-sonnet-5-5",
+        claude_effort: str = "low",
+        claude_max_rounds: int = 4,
+        claude_deadline_seconds: float = 60.0,
+        planner_model: str = "claude-haiku-5-5",
         core_base_url: str = "http://127.0.0.1:9090/api/v1",
         core_api_key: str = "",
         data_timeout_seconds: float = 15.0,
@@ -71,8 +71,8 @@ class BotSettings:
             raise ValueError(f"CLAUDE_EFFORT must be one of {', '.join(EFFORT_LEVELS)}")
         self.claude_effort = claude_effort
         self.claude_max_rounds = claude_max_rounds
-        self.claude_max_tool_calls = claude_max_tool_calls
         self.claude_deadline_seconds = claude_deadline_seconds
+        self.planner_model = planner_model
         self.core_base_url = core_base_url.rstrip("/")
         self.core_api_key = core_api_key
         self.data_timeout_seconds = data_timeout_seconds
@@ -151,11 +151,11 @@ class BotSettings:
         ssl_cert_file = os.getenv("SSL_CERT_FILE")
         ssl_key_file = os.getenv("SSL_KEY_FILE")
         anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-        claude_model = os.getenv("CLAUDE_MODEL", "claude-opus-5-5").strip() or "claude-opus-5-5"
-        claude_effort = os.getenv("CLAUDE_EFFORT", "medium").strip().lower() or "medium"
-        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "12"))
-        claude_max_tool_calls = int(os.getenv("CLAUDE_MAX_TOOL_CALLS", "60"))
-        claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "240"))
+        claude_model = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5"
+        claude_effort = os.getenv("CLAUDE_EFFORT", "low").strip().lower() or "low"
+        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "4"))
+        claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "60"))
+        planner_model = os.getenv("PLANNER_MODEL", "claude-haiku-5-5").strip() or "claude-haiku-5-5"
         core_base_url = os.getenv("CORE_BASE_URL", "http://127.0.0.1:9090/api/v1").strip()
         core_api_key = os.getenv("CORE_API_KEY", "").strip()
         data_timeout_seconds = float(os.getenv("DATA_TIMEOUT_SECONDS", "15"))
@@ -189,8 +189,8 @@ class BotSettings:
             claude_model=claude_model,
             claude_effort=claude_effort,
             claude_max_rounds=claude_max_rounds,
-            claude_max_tool_calls=claude_max_tool_calls,
             claude_deadline_seconds=claude_deadline_seconds,
+            planner_model=planner_model,
             core_base_url=core_base_url,
             core_api_key=core_api_key,
             data_timeout_seconds=data_timeout_seconds,

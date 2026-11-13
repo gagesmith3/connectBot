@@ -1,11 +1,17 @@
 """
 The one place the bot talks to Claude.
 
-Every request has the same shape: adaptive thinking, an explicit effort, the
-server-side refusal fallback, and the history-editing check set to "error" so
-a conversation the bot edited by mistake fails loudly instead of quietly
-losing Claude's reasoning. SDK errors are folded into two kinds the agent loop
+Two request shapes. The explainer (Sonnet) runs with adaptive thinking, an
+explicit effort, the server-side refusal fallback, and the history-editing
+check set to "error" so a conversation the bot edited by mistake fails loudly.
+The planner (Haiku) runs with thinking off and no fallback (Haiku rejects one),
+and asks for structured JSON. SDK errors are folded into two kinds the agent
 can act on: try again later, or a bug / bad key.
+
+Caching: the one breakpoint sits on the last system block, so tools + system are
+read from cache by every question that shares them. A request-level
+(automatic) marker would land after the question, which is different every
+time: it would write an entry nobody reads and never read the shared part.
 """
 
 from __future__ import annotations
@@ -18,7 +24,6 @@ import anthropic
 logger = logging.getLogger(__name__)
 
 BETAS = ["server-side-fallback-2026-07-01", "thinking-binding-controls-2026-08-01"]
-CODE_EXECUTION_TOOL: dict[str, Any] = {"type": "code_execution_20260521", "name": "code_execution"}
 MAX_TOKENS = 16000
 
 
@@ -30,6 +35,12 @@ class ClaudeRequestError(RuntimeError):
     """400/401/403/404: the request or the key is wrong. Retrying will not help."""
 
 
+def _with_breakpoint(system: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not system:
+        return system
+    return [*system[:-1], {**system[-1], "cache_control": {"type": "ephemeral"}}]
+
+
 def _request_id(error: Exception) -> str:
     response = getattr(error, "response", None)
     headers = getattr(response, "headers", None) or {}
@@ -37,32 +48,42 @@ def _request_id(error: Exception) -> str:
 
 
 class ClaudeClient:
-    def __init__(self, sdk: Any, model: str, effort: str) -> None:
+    def __init__(
+        self, sdk: Any, model: str, effort: str, *, thinking: bool = True, max_tokens: int = MAX_TOKENS
+    ) -> None:
         self._sdk = sdk
         self.model = model
         self.effort = effort
+        self.thinking = thinking
+        self.max_tokens = max_tokens
 
     def create(
         self,
         *,
         system: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
         messages: list[Any],
-        container: str | None,
+        tools: list[dict[str, Any]] | None = None,
+        output_format: dict[str, Any] | None = None,
     ) -> Any:
-        extra: dict[str, Any] = {"container": container} if container else {}
+        output_config: dict[str, Any] = {"effort": self.effort}
+        if output_format is not None:
+            output_config["format"] = {"type": "json_schema", "schema": output_format}
+        extra: dict[str, Any] = {}
+        if tools:
+            extra["tools"] = tools
+        if self.thinking:
+            extra["thinking"] = {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "error"}}
+            extra["betas"] = BETAS
+            extra["fallbacks"] = "default"
+        else:
+            extra["thinking"] = {"type": "disabled"}
         try:
             return self._sdk.beta.messages.create(
                 model=self.model,
-                max_tokens=MAX_TOKENS,
-                system=system,
-                tools=tools,
+                max_tokens=self.max_tokens,
+                system=_with_breakpoint(system),
                 messages=messages,
-                thinking={"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "error"}},
-                output_config={"effort": self.effort},
-                betas=BETAS,
-                fallbacks="default",
-                cache_control={"type": "ephemeral"},
+                output_config=output_config,
                 **extra,
             )
         except (

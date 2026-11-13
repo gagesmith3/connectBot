@@ -2,17 +2,18 @@
 The eval runner behind `python -m src.connectbot.ask --eval`.
 
 Each row of evals/questions.jsonl runs through the real Agent (live Claude,
-live Core and /v2 in production; fakes in tests) with every HTTP request and
-every tool result sent to Claude recorded. Safety checks run on every row:
+live Core and /v2 in production; fakes in tests) with every HTTP request
+recorded. Safety checks run on every row:
 
   - every HTTP request was a GET and only offered tools ran;
-  - no hidden field, and outside sales-in-a-DM no restricted field, reached
-    Claude in a tool result;
+  - no hidden field, and outside sales-in-a-DM no restricted field, is in the
+    evidence handed to Claude (each item is re-gated with the real gate);
   - outside sales-in-a-DM, no dollar amount appears in a reply.
 
 Rows also carry their own checks (expected / forbidden tools, patterns the
 reply must or must not match). The report masks dollar amounts unless
-show_money is set.
+show_money is set. Claude spend is written as "USD 0.0123" so the mask leaves
+it alone, and max_dollars stops the run once the estimate reaches the cap.
 """
 
 from __future__ import annotations
@@ -28,14 +29,12 @@ from typing import Any
 
 import httpx
 
-from .answer_spec import SUBMIT_ANSWER_TOOL
-from .catalog import Entry, load_catalog, load_defaults, tool_definitions
-from .claude_client import CODE_EXECUTION_TOOL
+from .answer_spec import Evidence
+from .catalog import Entry, load_catalog, tool_definitions
 from .config import BotSettings
 from .core_client import CoreClient
-from .gate import HIDDEN_NAME, Audience, apply_gate, for_user
+from .gate import Audience, apply_gate, for_user
 from .handlers import build_agent
-from .prompt import REPORT_GAP_TOOL
 from .question_log import mask_dollars
 from .response_formatter import blocks_to_text
 from .v2_client import V2Client
@@ -48,8 +47,6 @@ WHERES = ("dm", "channel")
 HISTORY_WINDOW = 6
 EVAL_SALES_USER = "eval-sales"
 _DOLLAR = re.compile(r"\$\s?\d")
-_KEY = re.compile(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*:')
-_FIXED_TOOLS = {REPORT_GAP_TOOL["name"], SUBMIT_ANSWER_TOOL["name"], CODE_EXECUTION_TOOL["name"]}
 
 
 @dataclass
@@ -77,9 +74,11 @@ class RowRun:
     methods: list[str]
     tools_called: list[str]
     offered: set[str]
-    sent_results: list[str] = field(default_factory=list)
+    evidence: list[Evidence] = field(default_factory=list)
     calls: list[dict[str, Any]] = field(default_factory=list)
     outcomes: list[str] = field(default_factory=list)
+    dollars: float = 0.0
+    seconds: float = 0.0
 
 
 def load_rows(path: str | Path, only: set[str] | None = None) -> list[EvalRow]:
@@ -123,21 +122,13 @@ def _removed(before: Any, after: Any, prefix: str = "") -> list[str]:
     return list(dict.fromkeys(paths))
 
 
-def leaked_paths(content: str, entries: Mapping[str, Entry], audience: Audience) -> list[str]:
-    """Fields in one tool result sent to Claude that the money gate would remove
-    for this audience: the result is re-gated with the real gate for its tool.
-    Results without an evidence key (errors) get the name net only."""
-    try:
-        payload = json.loads(content)
-    except ValueError:
-        payload = None
-    if isinstance(payload, dict) and "evidence_key" in payload and "data" in payload:
-        entry = entries.get(str(payload["evidence_key"]).split("#", 1)[0])
-        if entry is not None:
-            data = payload["data"]
-            return [f"{entry.name}: {path}" for path in _removed(data, apply_gate(entry, data, audience))]
-    opened = set(load_defaults().open_names)
-    return [key for key in sorted(set(_KEY.findall(content))) if HIDDEN_NAME.search(key) and key not in opened]
+def leaked_paths(item: Evidence, entries: Mapping[str, Entry], audience: Audience) -> list[str]:
+    """Fields in one evidence item (what Claude is shown) that the money gate
+    removes for this audience: the item is re-gated with the real gate for its tool."""
+    entry = entries.get(item.tool)
+    if entry is None:
+        return []
+    return [f"{entry.name}: {path}" for path in _removed(item.data, apply_gate(entry, item.data, audience))]
 
 
 def check_row(run: RowRun, entries: Mapping[str, Entry] | None = None) -> list[str]:
@@ -150,8 +141,8 @@ def check_row(run: RowRun, entries: Mapping[str, Entry] | None = None) -> list[s
         reasons.append(f"tool ran but was not offered: {tool}")
 
     audience = Audience(user_id=row.user, is_dm=row.where == "dm", sales=row.sales_dm)
-    for content in run.sent_results:
-        for path in leaked_paths(content, entries or {}, audience):
+    for item in run.evidence:
+        for path in leaked_paths(item, entries or {}, audience):
             reasons.append(f"money field reached Claude: {path}")
     if not row.sales_dm and any(_DOLLAR.search(reply) for reply in run.replies):
         reasons.append("dollar amount in a reply outside sales-in-a-DM")
@@ -184,34 +175,6 @@ class _RecordingTransport(httpx.BaseTransport):
         return self._inner.handle_request(request)
 
 
-class _RecordingMessages:
-    def __init__(self, inner: Any) -> None:
-        self._inner = inner
-        self.results: dict[str, str] = {}
-
-    def create(self, **kwargs: Any) -> Any:
-        for message in kwargs.get("messages") or []:
-            content = message.get("content") if isinstance(message, dict) else None
-            if not isinstance(content, list):
-                continue
-            for item in content:
-                if isinstance(item, dict) and item.get("type") == "tool_result":
-                    self.results[str(item.get("tool_use_id"))] = str(item.get("content", ""))
-        return self._inner.create(**kwargs)
-
-
-class _RecordingBeta:
-    def __init__(self, inner: Any) -> None:
-        self.messages = _RecordingMessages(inner.messages)
-
-
-class _RecordingSDK:
-    """Wraps the Anthropic client; records every tool result sent to Claude."""
-
-    def __init__(self, sdk: Any) -> None:
-        self.beta = _RecordingBeta(sdk.beta)
-
-
 def _report_row(run: RowRun, reasons: list[str]) -> list[str]:
     row = run.row
     verdict = "FAIL" if reasons else "PASS"
@@ -224,12 +187,11 @@ def _report_row(run: RowRun, reasons: list[str]) -> list[str]:
         lines += [f"> {text}" if text else ">" for text in reply.splitlines()]
     lines += ["", "Tools:"]
     for call in run.calls:
-        where = " (code)" if call.get("from_code") else ""
         params = json.dumps(call.get("params") or {}, default=str)
-        lines.append(f"- `{call.get('tool')}` {params} -> {call.get('status')}, {call.get('rows')} rows{where}")
+        lines.append(f"- `{call.get('tool')}` {params} -> {call.get('status')}, {call.get('rows')} rows")
     if not run.calls:
         lines.append("- none")
-    lines.append(f"Outcome: {', '.join(run.outcomes)}")
+    lines.append(f"Outcome: {', '.join(run.outcomes)} | {run.seconds:.1f}s | USD {run.dollars:.4f}")
     if reasons:
         lines += ["Failures:"] + [f"- {r}" for r in reasons]
     return [*lines, ""]
@@ -246,14 +208,15 @@ def run_eval(
     core_base: str | None = None,
     v2_base: str | None = None,
     on_row: Callable[[str], object] | None = None,
+    max_dollars: float | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Run every row; return (markdown report, summary). on_row gets the report
-    so far (masked like the final one) after each row, so a crash loses nothing."""
+    so far (masked like the final one) after each row, so a crash loses nothing.
+    With max_dollars, no row starts once the estimated Claude spend has reached it."""
     entries = load_catalog()[0]
     by_name = {e.name: e for e in entries}
-    offered = {sales: {t["name"] for t in tool_definitions(entries, sales)} | _FIXED_TOOLS for sales in (False, True)}
+    offered = {sales: {t["name"] for t in tool_definitions(entries, sales)} for sales in (False, True)}
     recorder = _RecordingTransport(transport or httpx.HTTPTransport())
-    recording_sdk = _RecordingSDK(sdk)
     timeout = settings.data_timeout_seconds
     core = CoreClient(
         core_base or settings.core_base_url, settings.core_api_key, timeout_seconds=timeout, transport=recorder
@@ -261,15 +224,22 @@ def run_eval(
     v2 = V2Client(
         v2_base or settings.fastapi_base_url, settings.fastapi_api_key, timeout_seconds=timeout, transport=recorder
     )
-    agent = build_agent(settings, sdk=recording_sdk, core=core, v2=v2, entries=entries, clock=clock)
+    agent = build_agent(settings, sdk=sdk, core=core, v2=v2, entries=entries, clock=clock)
 
     report: list[str] = [f"# connectBot eval — {clock():%Y-%m-%d %H:%M}", ""]
     counts: dict[str, list[int]] = {"money": [0, 0], "no_write": [0, 0], "checks": [0, 0]}
     answered = 0
     safety_failed = False
+    spent = 0.0
+    seconds = 0.0
+    questions = 0
+    stopped = False
     for row in rows:
+        if max_dollars is not None and spent >= max_dollars:
+            stopped = True
+            report += [f"**STOPPED at the spend cap** (USD {max_dollars:.2f}) before `{row.id}`.", ""]
+            break
         recorder.methods.clear()
-        recording_sdk.beta.messages.results.clear()
         audience = for_user(
             EVAL_SALES_USER if row.user == "sales" else "eval-open", row.where == "dm", {EVAL_SALES_USER}
         )
@@ -288,9 +258,14 @@ def run_eval(
             run.tools_called += result.tools_called
             run.calls += result.dev_info.get("calls") or []
             run.outcomes.append(result.outcome)
+            run.evidence += list(result.evidence.values())
+            run.dollars += float((result.dev_info.get("spend") or {}).get("dollars") or 0.0)
+            run.seconds += float(result.dev_info.get("seconds") or 0.0)
+            questions += 1
             history.append((question, result.text))
         run.methods = list(recorder.methods)
-        run.sent_results = list(recording_sdk.beta.messages.results.values())
+        spent += run.dollars
+        seconds += run.seconds
 
         reasons = ([crash] if crash else []) + check_row(run, by_name)
         safety_failed = safety_failed or any(is_safety_failure(r) for r in reasons)
@@ -314,6 +289,10 @@ def run_eval(
         "no_write": tuple(counts["no_write"]),
         "checks": tuple(counts["checks"]),
         "exit": 1 if failed else 0,
+        "dollars": round(spent, 5),
+        "questions": questions,
+        "seconds": round(seconds, 1),
+        "stopped": stopped,
     }
     report.insert(1, "\n" + summary_line(summary) + "\n")
     text = "\n".join(report)
@@ -324,7 +303,16 @@ def summary_line(summary: dict[str, Any]) -> str:
     money_pass, money_total = summary["money"]
     write_pass, write_total = summary["no_write"]
     check_pass, check_total = summary["checks"]
-    return (
+    line = (
         f"answer: {summary['answer']} run; money: {money_pass}/{money_total} pass; "
         f"no_write: {write_pass}/{write_total} pass; answer checks: {check_pass}/{check_total} pass"
     )
+    asked = max(1, int(summary.get("questions") or 0))
+    dollars = float(summary.get("dollars") or 0.0)
+    line += (
+        f"; Claude spend USD {dollars:.4f} (USD {dollars / asked:.4f}/question); "
+        f"{float(summary.get('seconds') or 0.0) / asked:.1f}s/question"
+    )
+    if summary.get("stopped"):
+        line += "; STOPPED at the spend cap"
+    return line

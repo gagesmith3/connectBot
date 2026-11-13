@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -21,15 +22,10 @@ def _submit(body: str, **extra: Any) -> Any:
     return make_message([block], stop_reason="tool_use")
 
 
-def _stock_call() -> Any:
-    block = {
-        "type": "tool_use",
-        "id": "toolu_1",
-        "name": "core_equipment_stock",
-        "input": {},
-        "caller": {"type": "direct"},
-    }
-    return make_message([block], stop_reason="tool_use")
+def _plan(*tools: str) -> Any:
+    """The planner's reply: the calls to make, as JSON text."""
+    calls = [{"tool": tool, "params": []} for tool in tools]
+    return make_message([{"type": "text", "text": json.dumps({"calls": calls})}])
 
 
 @pytest.fixture
@@ -52,7 +48,7 @@ def test_ask_cli_runs_without_slack(
 ) -> None:
     claude, data = wired
     claude.replies += [
-        _stock_call(),
+        _plan("core_equipment_stock"),
         _submit(
             "You said $5,000; 7 in stock.",
             kpis=[
@@ -79,7 +75,7 @@ def test_show_money_prints_amounts(
     wired: tuple[FakeClaude, FakeDataServer], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     claude, _ = wired
-    claude.replies += [_submit("You said $5,000.")]
+    claude.replies += [_plan(), _submit("You said $5,000.")]
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("", encoding="utf-8")
 
@@ -94,11 +90,31 @@ def test_channel_flag_and_user_set_the_audience(
     monkeypatch.setenv("SALES_ACCESS_USERS", "U_SALES")
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("", encoding="utf-8")
-    claude.replies += [_submit("hi"), _submit("hi")]
+    claude.replies += [_plan(), _submit("hi"), _plan(), _submit("hi")]
 
     ask.main(["sales today?", "--user", "U_SALES", "--env-file", str(empty_env)])
     ask.main(["sales today?", "--user", "U_SALES", "--channel", "--env-file", str(empty_env)])
 
-    dm_tools = {t["name"] for t in claude.requests[0]["tools"]}
-    channel_tools = {t["name"] for t in claude.requests[1]["tools"]}
-    assert "v2_sales_summary" in dm_tools and "v2_sales_summary" not in channel_tools
+    dm_plan, channel_plan = (json.dumps(claude.requests[i]["output_config"]["format"]) for i in (0, 2))
+    assert "v2_sales_summary" in dm_plan and "v2_sales_summary" not in channel_plan
+
+
+def test_eval_mode_passes_the_spend_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[Any] = []
+    summary = {"answer": 0, "money": (0, 0), "no_write": (0, 0), "checks": (0, 0), "exit": 0}
+    summary.update({"dollars": 0.0, "questions": 0, "seconds": 0.0, "stopped": False})
+
+    def fake_run_eval(rows: Any, settings: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs["max_dollars"])
+        return "report", summary
+
+    monkeypatch.setattr(ask, "run_eval", fake_run_eval)
+    monkeypatch.setattr(ask, "_sdk", lambda settings: object())
+    questions = tmp_path / "q.jsonl"
+    questions.write_text(json.dumps({"id": "a", "turns": ["x"], "user": "open", "where": "dm", "kind": "answer"}))
+    empty_env = tmp_path / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
+    base = ["--eval", str(questions), "--out", str(tmp_path / "r.md"), "--env-file", str(empty_env)]
+
+    assert ask.main(base) == 0 and ask.main([*base, "--max-dollars", "0.25"]) == 0
+    assert seen == [1.0, 0.25]

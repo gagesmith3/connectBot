@@ -8,6 +8,8 @@ from src.connectbot.evidence import dev_lines, full_trace
 from tests.conftest import make_evidence
 
 DEV = {
+    "planner": "claude-haiku-5-5",
+    "spend": {"calls": 2, "input_tokens": 9000, "output_tokens": 400, "cache_read_tokens": 8000, "dollars": 0.01234},
     "model": "claude-opus-5-5",
     "effort": "medium",
     "outcome": "worked_out",
@@ -27,7 +29,8 @@ DEV = {
 
 def test_dev_lines_show_each_call_and_outcome() -> None:
     text = "\n".join(dev_lines(DEV))
-    assert "claude-opus-5-5 (effort medium)" in text
+    assert "claude-opus-5-5 (effort medium)" in text and "planner claude-haiku-5-5" in text
+    assert "*Claude:* 2 call(s), 9000 in (8000 cached), 400 out, USD 0.0123" in text
     assert "worked_out in 3 round(s), 4.2s" in text
     assert "`core_equipment_stock` {} -> 200, 12 rows [core_equipment_stock#1]" in text
     assert '`v2_heading` {"from": "2026-10-01"} -> 0, 0 rows' in text

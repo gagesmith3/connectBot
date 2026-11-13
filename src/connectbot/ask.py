@@ -50,6 +50,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval", dest="eval_file", help="run every row of an eval questions.jsonl")
     parser.add_argument("--out", help="eval report path (markdown)")
     parser.add_argument("--only", help="comma-separated eval row ids to run")
+    parser.add_argument(
+        "--max-dollars",
+        type=float,
+        default=1.0,
+        help="eval: stop once the estimated Claude spend reaches this many dollars (default 1.00)",
+    )
     return parser
 
 
@@ -79,6 +85,7 @@ def _run_eval_mode(args: argparse.Namespace, settings: BotSettings) -> int:
         sdk=_sdk(settings),
         show_money=args.show_money,
         on_row=lambda text: out.write_text(text, encoding="utf-8"),
+        max_dollars=args.max_dollars,
     )
     out.write_text(report, encoding="utf-8")
     _print(summary_line(summary))

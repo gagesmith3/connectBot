@@ -36,7 +36,7 @@ _MISSING = object()
 @dataclass(frozen=True)
 class Evidence:
     key: str  # "core_equipment_stock#1", "v2_heading_totals#2", "computed#1"
-    tool: str  # catalogue name, or "code_execution"
+    tool: str  # catalogue name
     source: Literal["core", "v2", "computed"]
     params: dict[str, Any]
     data: Any  # gated body, or parsed stdout JSON for computed

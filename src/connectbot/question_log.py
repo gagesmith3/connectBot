@@ -40,6 +40,7 @@ class QuestionLog:
         gaps: list[dict[str, Any]],
         worked_out_rows: int | None,
         seconds: float,
+        spend: dict[str, Any] | None = None,
     ) -> None:
         line = {
             "ts": datetime.now().isoformat(timespec="seconds"),
@@ -52,6 +53,9 @@ class QuestionLog:
             "worked_out_rows": worked_out_rows,
             "seconds": round(seconds, 2),
         }
+        if spend:
+            for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "dollars"):
+                line[key] = spend.get(key)
         try:
             with self._lock:
                 self._path.parent.mkdir(parents=True, exist_ok=True)

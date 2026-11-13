@@ -20,7 +20,7 @@ _ENV_KEYS = [
     "CLAUDE_MODEL",
     "CLAUDE_EFFORT",
     "CLAUDE_MAX_ROUNDS",
-    "CLAUDE_MAX_TOOL_CALLS",
+    "PLANNER_MODEL",
     "CLAUDE_DEADLINE_SECONDS",
     "CORE_BASE_URL",
     "CORE_API_KEY",
@@ -78,11 +78,11 @@ def test_only_configured_notify_channels_are_kept(clean_env: pytest.MonkeyPatch)
 
 def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
     settings = BotSettings.from_env()
-    assert settings.claude_model == "claude-opus-5-5"
-    assert settings.claude_effort == "medium"
-    assert settings.claude_max_rounds == 12
-    assert settings.claude_max_tool_calls == 60
-    assert settings.claude_deadline_seconds == 240.0
+    assert settings.planner_model == "claude-haiku-5-5"
+    assert settings.claude_model == "claude-sonnet-5-5"
+    assert settings.claude_effort == "low"
+    assert settings.claude_max_rounds == 4
+    assert settings.claude_deadline_seconds == 60.0
     assert settings.core_base_url == "http://127.0.0.1:9090/api/v1"
     assert settings.core_api_key == ""
     assert settings.data_timeout_seconds == 15.0
@@ -114,4 +114,4 @@ def test_cli_settings_do_not_need_slack(clean_env: pytest.MonkeyPatch) -> None:
     for key in ("SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_APP_TOKEN"):
         clean_env.delenv(key)
     settings = BotSettings.from_env(require_slack=False)
-    assert settings.slack_bot_token == "" and settings.claude_model == "claude-opus-5-5"
+    assert settings.slack_bot_token == "" and settings.claude_model == "claude-sonnet-5-5"

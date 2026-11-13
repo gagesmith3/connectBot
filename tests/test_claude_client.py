@@ -17,12 +17,11 @@ def _client(fake: FakeClaude, effort: str = "medium") -> ClaudeClient:
     return ClaudeClient(fake, model="claude-opus-5-5", effort=effort)
 
 
-def _call(client: ClaudeClient, container: str | None = None) -> Any:
+def _call(client: ClaudeClient) -> Any:
     return client.create(
         system=[{"type": "text", "text": "sys"}],
         tools=[{"name": "t", "description": "d", "input_schema": {"type": "object"}}],
         messages=[{"role": "user", "content": "hi"}],
-        container=container,
     )
 
 
@@ -39,17 +38,35 @@ def test_create_sends_the_pinned_request() -> None:
     assert sent["betas"] == BETAS
     assert "server-side-fallback-2026-07-01" in BETAS and "thinking-binding-controls-2026-08-01" in BETAS
     assert sent["fallbacks"] == "default"
-    assert sent["cache_control"] == {"type": "ephemeral"}
     assert "tool_choice" not in sent
 
 
-def test_container_is_passed_only_when_set() -> None:
-    fake = FakeClaude([text_message("a"), text_message("b")])
-    client = _client(fake)
-    _call(client)
-    _call(client, container="container_1")
-    assert "container" not in fake.requests[0]
-    assert fake.requests[1]["container"] == "container_1"
+def test_cache_breakpoint_sits_on_the_system_prompt_not_the_request() -> None:
+    """Every question ends in unique text, so a request-level marker writes an entry nobody reads."""
+    fake = FakeClaude([text_message("hello"), text_message("hello")])
+    system = [{"type": "text", "text": "rules"}, {"type": "text", "text": "more rules"}]
+    for client in (_client(fake), ClaudeClient(fake, model="claude-haiku-5-5", effort="low", thinking=False)):
+        client.create(system=system, messages=[{"role": "user", "content": "hi"}])
+    for sent in fake.requests:
+        assert "cache_control" not in sent
+        assert "cache_control" not in sent["system"][0]
+        assert sent["system"][1] == {"type": "text", "text": "more rules", "cache_control": {"type": "ephemeral"}}
+    assert system == [{"type": "text", "text": "rules"}, {"type": "text", "text": "more rules"}]
+
+
+def test_planner_mode_turns_thinking_off_and_asks_for_json() -> None:
+    fake = FakeClaude([text_message('{"calls": []}')])
+    planner = ClaudeClient(fake, model="claude-haiku-5-5", effort="low", thinking=False, max_tokens=2000)
+    schema = {"type": "object", "properties": {}, "additionalProperties": False}
+    planner.create(
+        system=[{"type": "text", "text": "sys"}], messages=[{"role": "user", "content": "q"}], output_format=schema
+    )
+    sent = fake.requests[0]
+    assert sent["model"] == "claude-haiku-5-5" and sent["max_tokens"] == 2000
+    assert sent["thinking"] == {"type": "disabled"}
+    assert sent["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": schema}}
+    for absent in ("betas", "fallbacks", "tools", "container"):
+        assert absent not in sent, absent
 
 
 def _status_error(cls: type[anthropic.APIStatusError], status: int) -> anthropic.APIStatusError:

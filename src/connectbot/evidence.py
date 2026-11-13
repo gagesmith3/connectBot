@@ -24,6 +24,15 @@ def dev_lines(dev_info: Mapping[str, Any]) -> list[str]:
         f"*Model:* {dev_info.get('model')} (effort {dev_info.get('effort')})",
         f"*Outcome:* {dev_info.get('outcome')} in {dev_info.get('rounds')} round(s), {dev_info.get('seconds')}s",
     ]
+    if dev_info.get("planner"):
+        lines[0] += f", planner {dev_info['planner']}"
+    spend = dev_info.get("spend")
+    if spend:
+        lines.append(
+            f"*Claude:* {spend.get('calls')} call(s), {spend.get('input_tokens')} in "
+            f"({spend.get('cache_read_tokens')} cached), {spend.get('output_tokens')} out, "
+            f"USD {float(spend.get('dollars') or 0.0):.4f}"
+        )
     for call in dev_info.get("calls") or []:
         params = json.dumps(call.get("params") or {}, default=str)
         where = " (code)" if call.get("from_code") else ""

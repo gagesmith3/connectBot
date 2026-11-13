@@ -26,8 +26,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from ..claude_client import CODE_EXECUTION_TOOL
-
 Source = Literal["core", "v2"]
 CATALOG_DIR = Path(__file__).resolve().parent
 _NAME = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
@@ -276,10 +274,26 @@ def tool_definitions(entries: Sequence[Entry], audience_sales: bool) -> list[dic
                     "required": [p.name for p in entry.params if p.required],
                     "additionalProperties": False,
                 },
-                "allowed_callers": ["direct", CODE_EXECUTION_TOOL["type"]],
             }
         )
     return tools
+
+
+def tool_index(entries: Sequence[Entry], audience_sales: bool) -> str:
+    """One line per tool offered to this audience, for the planner and the
+    explainer: `name(param:type*,...): answers | Not for: ... | notes`.
+    `*` marks a required parameter; enums are listed with `|`."""
+    lines: list[str] = []
+    for entry in _offered(entries, audience_sales):
+        params = []
+        for p in entry.params:
+            kind = "|".join(str(v) for v in p.enum) if p.enum else p.type
+            params.append(f"{p.name}:{kind}{'*' if p.required else ''}")
+        line = f"{entry.name}({', '.join(params)}): {entry.answers} | Not for: {entry.not_for}"
+        if entry.notes:
+            line += f" | {entry.notes}"
+        lines.append(line.replace("\n", " "))
+    return "\n".join(lines)
 
 
 def capability_summary(entries: Sequence[Entry], audience_sales: bool, defaults: Defaults | None = None) -> str:
@@ -303,4 +317,5 @@ __all__ = [
     "load_pins",
     "resolve_gate_path",
     "tool_definitions",
+    "tool_index",
 ]

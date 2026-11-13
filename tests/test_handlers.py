@@ -150,17 +150,15 @@ def _quote_agent(tmp_path: Path) -> Any:
     data = FakeDataServer({"/api/v1/orders/quotes/Q-1": quote})
     claude = FakeClaude(
         [
-            make_message(
+            make_message(  # the planner's reply
                 [
                     {
-                        "type": "tool_use",
-                        "id": "toolu_1",
-                        "name": "core_orders_quote",
-                        "input": {"id": "Q-1"},
-                        "caller": {"type": "direct"},
+                        "type": "text",
+                        "text": json.dumps(
+                            {"calls": [{"tool": "core_orders_quote", "params": [{"name": "id", "value": "Q-1"}]}]}
+                        ),
                     }
-                ],
-                stop_reason="tool_use",
+                ]
             ),
             make_message(
                 [

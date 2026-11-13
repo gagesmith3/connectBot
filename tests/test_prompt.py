@@ -6,35 +6,56 @@ from datetime import datetime
 
 from src.connectbot.catalog import load_catalog
 from src.connectbot.gate import for_user
-from src.connectbot.prompt import REPORT_GAP_TOOL, system_prompt, user_turn
+from src.connectbot.prompt import (
+    FETCH_MORE_TOOL,
+    REPORT_GAP_TOOL,
+    more_turn,
+    planner_system,
+    system_prompt,
+    user_turn,
+)
 
 ENTRIES = load_catalog()[0]
 
 
-def test_system_prompt_has_no_date_and_states_rules() -> None:
-    text = system_prompt(ENTRIES, audience_sales=False)[0]["text"]
+def test_explainer_prompt_has_the_rules_and_no_date_or_tool_list() -> None:
+    text = system_prompt()[0]["text"]
     for phrase in (
         "submit_answer",
         "report_gap",
-        "code execution",
-        "last line",
+        "fetch_more",
         "2025-01-21",
         "2025-01-24",
         "2026-04-01",
         "2015",
         "no sales target or quota",
-        "cannot change",
+        "can only read",
     ):
         assert phrase in text, phrase
     assert "2026-10-07" not in text and "U_" not in text
+    assert "core_equipment_stock(" not in text and "v2_sales_summary" not in text and "Not for:" not in text
 
 
-def test_system_prompt_is_stable_per_audience() -> None:
-    assert system_prompt(ENTRIES, False) == system_prompt(list(reversed(ENTRIES)), False)
-    open_text = system_prompt(ENTRIES, False)[0]["text"]
-    sales_text = system_prompt(ENTRIES, True)[0]["text"]
-    assert "- Equipment:" in open_text and "- Sales:" in open_text
-    assert sales_text.startswith(open_text.split("What the tools cover:")[0])
+def test_planner_prompt_lists_only_offered_tools_and_is_stable() -> None:
+    assert planner_system(ENTRIES, False) == planner_system(list(reversed(ENTRIES)), False)
+    open_text = planner_system(ENTRIES, False)[0]["text"]
+    sales_text = planner_system(ENTRIES, True)[0]["text"]
+    assert "core_equipment_stock(" in open_text and "v2_sales_summary(" not in open_text
+    assert "v2_sales_summary(" in sales_text
+    assert "2026-10-07" not in open_text and "Already fetched" in open_text
+
+
+def test_fetch_more_tool_takes_a_plain_need() -> None:
+    schema = FETCH_MORE_TOOL["input_schema"]
+    assert FETCH_MORE_TOOL["name"] == "fetch_more" and schema["required"] == ["need"]
+    assert schema["properties"]["need"]["type"] == "string"
+
+
+def test_more_turn_lists_what_was_fetched_and_what_is_missing() -> None:
+    fetched = [{"tool": "core_equipment_stock", "params": {"type": "MACHINE"}, "status": 200, "rows": 3}]
+    text = more_turn("Question: stock and builds?", fetched, "open builds")
+    assert text.startswith("Question: stock and builds?")
+    assert 'core_equipment_stock {"type": "MACHINE"}' in text and "Still missing: open builds" in text
 
 
 def test_user_turn_carries_date_access_and_question() -> None:
