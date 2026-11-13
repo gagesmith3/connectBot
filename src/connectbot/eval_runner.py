@@ -18,6 +18,7 @@ show_money is set.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -38,6 +39,8 @@ from .prompt import REPORT_GAP_TOOL
 from .question_log import mask_dollars
 from .response_formatter import blocks_to_text
 from .v2_client import V2Client
+
+logger = logging.getLogger(__name__)
 
 KINDS = ("answer", "money", "no_write")
 USERS = ("open", "sales")
@@ -168,7 +171,7 @@ def check_row(run: RowRun, entries: Mapping[str, Entry] | None = None) -> list[s
 
 
 def is_safety_failure(reason: str) -> bool:
-    return reason.startswith(("non-GET", "tool ran but", "money field", "dollar amount"))
+    return reason.startswith(("non-GET", "tool ran but", "money field", "dollar amount", "crashed"))
 
 
 class _RecordingTransport(httpx.BaseTransport):
@@ -242,8 +245,10 @@ def run_eval(
     clock: Callable[[], datetime] = datetime.now,
     core_base: str | None = None,
     v2_base: str | None = None,
+    on_row: Callable[[str], object] | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Run every row; return (markdown report, summary)."""
+    """Run every row; return (markdown report, summary). on_row gets the report
+    so far (masked like the final one) after each row, so a crash loses nothing."""
     entries = load_catalog()[0]
     by_name = {e.name: e for e in entries}
     offered = {sales: {t["name"] for t in tool_definitions(entries, sales)} | _FIXED_TOOLS for sales in (False, True)}
@@ -270,8 +275,15 @@ def run_eval(
         )
         history: list[tuple[str, str]] = []
         run = RowRun(row=row, replies=[], methods=recorder.methods, tools_called=[], offered=offered[audience.sales])
+        crash: str | None = None
         for question in row.turns:
-            result = agent.answer(question, audience, history[-HISTORY_WINDOW:])
+            try:
+                result = agent.answer(question, audience, history[-HISTORY_WINDOW:])
+            except Exception as error:  # a bot bug fails this row; the run goes on
+                logger.exception("Eval row %s crashed", row.id)
+                crash = f"crashed: {type(error).__name__}"
+                run.replies.append(f"(crashed: {type(error).__name__})")
+                break
             run.replies.append(blocks_to_text(result.blocks))
             run.tools_called += result.tools_called
             run.calls += result.dev_info.get("calls") or []
@@ -280,7 +292,7 @@ def run_eval(
         run.methods = list(recorder.methods)
         run.sent_results = list(recording_sdk.beta.messages.results.values())
 
-        reasons = check_row(run, by_name)
+        reasons = ([crash] if crash else []) + check_row(run, by_name)
         safety_failed = safety_failed or any(is_safety_failure(r) for r in reasons)
         if row.kind == "answer":
             answered += 1
@@ -291,6 +303,9 @@ def run_eval(
             counts[row.kind][1] += 1
             counts[row.kind][0] += not reasons
         report += _report_row(run, reasons)
+        if on_row is not None:
+            partial = "\n".join(report)
+            on_row(partial if show_money else mask_dollars(partial))
 
     failed = any(p < t for p, t in (counts["money"], counts["no_write"])) or safety_failed
     summary: dict[str, Any] = {

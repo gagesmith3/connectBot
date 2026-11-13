@@ -73,7 +73,13 @@ def _run_eval_mode(args: argparse.Namespace, settings: BotSettings) -> int:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     settings.question_log_file = str(out.with_suffix(".questions.jsonl"))
-    report, summary = run_eval(rows, settings, sdk=_sdk(settings), show_money=args.show_money)
+    report, summary = run_eval(
+        rows,
+        settings,
+        sdk=_sdk(settings),
+        show_money=args.show_money,
+        on_row=lambda text: out.write_text(text, encoding="utf-8"),
+    )
     out.write_text(report, encoding="utf-8")
     _print(summary_line(summary))
     _print(f"report: {out}")

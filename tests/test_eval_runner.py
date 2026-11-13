@@ -155,3 +155,24 @@ def test_shipped_question_set_loads_and_names_real_tools() -> None:
             assert tool in ENTRIES, (row.id, tool)
         for pattern in row.must_match + row.must_not_match:
             re.compile(pattern)
+
+
+def test_a_crashing_row_fails_and_the_run_continues_with_partial_reports(tmp_path: Path) -> None:
+    rows = [_row(id="boom"), _row(id="fine")]
+    claude = FakeClaude([RuntimeError("bug in the bot"), _submit("ok")])
+    data = FakeDataServer()
+    partials: list[str] = []
+    report, summary = run_eval(
+        rows,
+        make_settings(question_log_file=str(tmp_path / "f.jsonl")),
+        sdk=claude,
+        transport=data.transport,
+        clock=lambda: NOW,
+        core_base=data.CORE_BASE,
+        v2_base=data.V2_BASE,
+        on_row=partials.append,
+    )
+    assert "## boom — FAIL" in report and "crashed: RuntimeError" in report
+    assert "## fine — PASS" in report
+    assert summary["exit"] == 1
+    assert len(partials) == 2 and "## boom" in partials[0] and "## fine" not in partials[0]

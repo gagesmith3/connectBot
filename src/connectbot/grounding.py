@@ -50,7 +50,7 @@ def _texts(spec: AnswerSpec) -> Iterator[str]:
 
 def _evidence_numbers(items: Iterator[Any]) -> Iterator[Decimal]:
     for data in items:
-        yield from _walk(data)
+        yield from (value for value in _walk(data) if value.is_finite())
 
 
 def _walk(node: Any) -> Iterator[Decimal]:
@@ -112,6 +112,9 @@ def _grounded(token: str, values: list[Decimal]) -> bool:
         if percent:
             candidates.append(abs(value) * 100)
         for candidate in candidates:
-            if candidate.quantize(places, rounding=ROUND_HALF_UP) == shown:
-                return True
+            try:
+                if candidate.quantize(places, rounding=ROUND_HALF_UP) == shown:
+                    return True
+            except InvalidOperation:
+                continue  # too many digits to round at this precision (a barcode, a 1e40): not a match
     return False

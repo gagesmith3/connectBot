@@ -61,3 +61,16 @@ def test_sections_and_body_are_checked() -> None:
         sections=[Section(title="Heading", headline="77777 studs")],
     )
     assert ungrounded_numbers(spec, as_evidence({"v2_heading_totals#1": HEADING}), "rundown") == ["999", "77777"]
+
+
+def test_odd_evidence_values_never_crash_the_check() -> None:
+    weird = {
+        "inf": "Infinity",
+        "nan": "NaN",
+        "barcode": "123456789012345678901234567890123",
+        "huge": 1e40,
+        "tiny": 1e-30,
+        "units": 1234,
+    }
+    spec = AnswerSpec(layout="prose", headline="", body="We have 1,234 units; about 99.5% done.")
+    assert ungrounded_numbers(spec, as_evidence({"x#1": weird}), "how many?") == ["99.5%"]
