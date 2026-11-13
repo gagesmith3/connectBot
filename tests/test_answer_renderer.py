@@ -8,8 +8,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.connectbot.answer_renderer import format_value, freshness_label, render
+from src.connectbot.answer_renderer import format_value
+from src.connectbot.answer_renderer import render as _render
 from src.connectbot.answer_spec import AnswerSpec, parse_answer_spec
+from tests.conftest import as_evidence, make_evidence
+
+
+def render(spec: AnswerSpec, evidence: dict[str, Any], footer: list[str] | None = None) -> tuple[str, list]:
+    return _render(spec, as_evidence(evidence), footer or [])
+
 
 BREAKDOWN = {
     "group_by": "stud_size",
@@ -31,8 +38,8 @@ def _all_text(blocks: list) -> str:
     return json.dumps(_dicts(blocks), ensure_ascii=False)
 
 
-def _spec(raw: dict[str, Any], evidence: dict[str, Any], fact_ids: set[str] | None = None) -> AnswerSpec:
-    spec = parse_answer_spec(json.dumps(raw), evidence, fact_ids)
+def _spec(raw: dict[str, Any], evidence: dict[str, Any]) -> AnswerSpec:
+    spec = parse_answer_spec(json.dumps(raw), as_evidence(evidence))
     assert spec is not None
     return spec
 
@@ -61,16 +68,6 @@ def test_format_value() -> None:
     assert format_value("n/a", "int") == "n/a"
 
 
-def test_freshness_label() -> None:
-    assert freshness_label({"snapshot_ts": "2026-10-07T14:30:00"}) == "as of Oct 7, 2:30 PM"
-    assert freshness_label({"data_date": "2026-10-06"}) == "for Oct 6"
-    assert freshness_label({"daily": {"updated_at": "2026-10-07T09:05:00"}}) == "as of Oct 7, 9:05 AM"
-    assert freshness_label({}) == ""
-
-
-# --- quick --------------------------------------------------------------------
-
-
 def test_quick_renders_headline_kpi_fields_from_evidence_and_footer() -> None:
     evidence = {"heading_overall": HEADING}
     spec = _spec(
@@ -92,27 +89,8 @@ def test_quick_renders_headline_kpi_fields_from_evidence_and_footer() -> None:
     fields = [f["text"] for f in dicts[1]["fields"]]
     assert fields == ["*Studs*\n235K", "*Vs plan*\n74%"]
     assert dicts[-1]["type"] == "context"
-    assert "heading overall · for Oct 7" in dicts[-1]["elements"][0]["text"]
+    assert "Core: live" in dicts[-1]["elements"][0]["text"]
     assert text.startswith("We're at 74% of today's plan")
-
-
-def test_insights_render_under_the_answer_and_join_the_fallback_text() -> None:
-    evidence = {"heading_overall": HEADING}
-    spec = _spec(
-        {
-            "layout": "quick",
-            "headline": "74% of plan",
-            "insights": [{"id": "heading_overall.vs_plan", "text": "Running 26% behind plan."}],
-        },
-        evidence,
-        fact_ids={"heading_overall.vs_plan"},
-    )
-    text, blocks = render(spec, evidence)
-    assert "Running 26% behind plan." in _all_text(blocks)
-    assert "Running 26% behind plan." in text
-
-
-# --- table --------------------------------------------------------------------
 
 
 def test_table_values_come_from_evidence_sorted_and_limited() -> None:
@@ -206,8 +184,7 @@ def test_rundown_renders_each_section_with_a_divider_between() -> None:
     assert dicts[0]["text"]["text"] == "*Morning rundown*"
     assert types.count("divider") == 2
     assert "*Heading*" in _all_text(blocks) and "*Backlog*" in _all_text(blocks)
-    assert "heading overall" in dicts[-1]["elements"][0]["text"]
-    assert "backlog breakdown" in dicts[-1]["elements"][0]["text"]
+    assert dicts[-1]["elements"][0]["text"] == "Core: live 2:30 PM"
     assert "Heading: 74% of plan" in text
 
 
@@ -242,26 +219,58 @@ def test_no_evidence_means_no_footer() -> None:
     assert [d["type"] for d in _dicts(blocks)] == ["section"]
 
 
-def test_warning_insights_get_a_warning_marker() -> None:
-    evidence = {"backlog": {}}
-    spec = _spec(
-        {"layout": "quick", "headline": "x", "insights": [{"id": "a", "text": "Late."}, {"id": "b", "text": "Fine."}]},
-        evidence,
-        fact_ids={"a", "b"},
-    )
-    text = _all_text(render(spec, evidence, severities={"a": "warn"})[1])
-    assert ":warning: Late." in text
-    assert ":bulb: Fine." in text
-
-
 def test_dates_outside_this_year_show_the_year() -> None:
     assert format_value("2025-08-19", "date") == "Aug 19, 2025"
-    assert freshness_label({"data_date": "2025-12-31"}) == "for Dec 31, 2025"
 
 
-def test_footer_lists_each_source_once() -> None:
-    day = {"data_date": "2026-10-07"}
-    evidence = {"heading": day, "heading#2": day, "heading#3": {"data_date": "2026-10-01"}}
+def test_never_read_day_renders_not_recorded() -> None:
+    periods = {"day": {"daysStored": 0, "actualStuds": 0}, "wtd": {"daysStored": 3, "actualStuds": 900}}
+    evidence = {"v2_heading_summary#1": {"periods": periods}}
+    spec = _spec(
+        {
+            "layout": "quick",
+            "headline": "x",
+            "kpis": [
+                {"field": "periods.day.actualStuds", "label": "Day", "format": "int"},
+                {"field": "periods.wtd.actualStuds", "label": "Week", "format": "int"},
+            ],
+        },
+        evidence,
+    )
+    fields = [f["text"] for f in _dicts(render(spec, evidence)[1])[1]["fields"]]
+    assert fields == ["*Day*\nnot recorded", "*Week*\n900"]
+
+
+def test_never_read_row_renders_not_recorded_in_tables() -> None:
+    rows = [
+        {"from": "2026-10-04", "daysStored": 0, "actualStuds": 0},
+        {"from": "2026-10-05", "daysStored": 1, "actualStuds": 812},
+    ]
+    evidence = {"v2_heading_totals#1": {"data": rows}}
+    columns = [
+        {"field": "from", "label": "Day", "format": "date"},
+        {"field": "actualStuds", "label": "Studs", "format": "int"},
+    ]
+    spec = _spec({"layout": "table", "headline": "x", "table": {"rows": "data", "columns": columns}}, evidence)
+    code = _code_block(render(spec, evidence)[1])
+    assert "not recorded" in code and "812" in code
+
+
+def test_footer_names_sources_and_mix() -> None:
+    evidence = {
+        "core_heading_planning#1": make_evidence("core_heading_planning#1", {"plan": {}}, as_of="2026-10-07T14:05:00"),
+        "v2_heading_totals#1": make_evidence("v2_heading_totals#1", {"data": []}, as_of="2026-10-07T14:00:00"),
+    }
+    spec = _spec({"layout": "prose", "headline": "x"}, evidence)
+    blocks = render(spec, evidence, ["Worked out from 3 records, not an official total"])[1]
+    footer = _dicts(blocks)[-1]["elements"][0]["text"]
+    assert footer.startswith("Core: live 2:05 PM  |  v2: snapshot 2:00 PM  |  Live and snapshot data combined")
+    assert footer.endswith("Worked out from 3 records, not an official total")
+
+
+def test_footer_lists_each_tool_source_once() -> None:
+    keys = ("core_equipment_stock#1", "core_equipment_builds#1")
+    evidence = {k: make_evidence(k, {}, as_of="2026-10-07T14:05:00") for k in keys}
     spec = _spec({"layout": "prose", "headline": "x"}, evidence)
     footer = _dicts(render(spec, evidence)[1])[-1]["elements"][0]["text"]
-    assert footer == "heading · for Oct 7  |  heading · for Oct 1"
+    assert footer == "Core: live 2:05 PM"

@@ -259,3 +259,31 @@ class FakeDataServer:
 @pytest.fixture
 def data_server() -> FakeDataServer:
     return FakeDataServer()
+
+
+# --- evidence helpers ---------------------------------------------------------
+
+
+def make_evidence(
+    key: str,
+    data: Any,
+    *,
+    tool: str | None = None,
+    source: str | None = None,
+    params: dict[str, Any] | None = None,
+    as_of: str = "2026-10-07T14:30:00",
+    rows: int = 1,
+) -> Any:
+    from src.connectbot.answer_spec import Evidence
+
+    tool = tool or key.split("#", 1)[0]
+    if source is None:
+        source = "computed" if tool == "code_execution" else ("v2" if tool.startswith("v2_") else "core")
+    return Evidence(key=key, tool=tool, source=source, params=params or {}, data=data, as_of=as_of, rows=rows)  # type: ignore[arg-type]
+
+
+def as_evidence(mapping: dict[str, Any]) -> dict[str, Any]:
+    """{"key": raw data} -> {"key": Evidence}; Evidence values pass through."""
+    from src.connectbot.answer_spec import Evidence
+
+    return {k: v if isinstance(v, Evidence) else make_evidence(k, v) for k, v in mapping.items()}

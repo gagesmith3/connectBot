@@ -1,6 +1,11 @@
+# ruff: noqa: E402  (module skipped until Task 9 deletes it)
 """End-to-end orchestrator paths through process_query, with fake LLM and fake FastAPI."""
 
 from __future__ import annotations
+
+import pytest
+
+pytest.skip("old OpenRouter brain: replaced by agent_loop, deleted in phase 5 Task 9", allow_module_level=True)
 
 import json
 from collections.abc import Callable

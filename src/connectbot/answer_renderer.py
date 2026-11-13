@@ -1,12 +1,14 @@
 """
 Render an AnswerSpec into Slack blocks.
 
-Every number in a KPI or table is read from the FastAPI evidence here; the
-spec only says which fields to show and how to format them.
+Every number in a KPI or table is read from the evidence here; the spec only
+says which fields to show and how to format them. The footer names each source
+with its as-of time, then the labels the bot adds itself (labels.footer_lines).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -14,7 +16,7 @@ from typing import Any
 from slack_sdk.models.blocks import Block, ContextBlock, DividerBlock, SectionBlock
 from slack_sdk.models.blocks.block_elements import MarkdownTextObject
 
-from .answer_spec import AnswerSpec, Column, Kpi, Table, is_missing, resolve_path, table_rows
+from .answer_spec import AnswerSpec, Column, Evidence, Kpi, Table, is_missing, never_read, resolve_path, table_rows
 from .response_formatter import _MD_BOLD_RE, _split_sections
 
 # Monospace width that still renders unwrapped in Slack on a phone.
@@ -24,6 +26,7 @@ _GAP = "  "
 _NUMERIC_FORMATS = {"int", "qty", "pct", "usd"}
 _SLACK_MAX_BLOCKS = 50
 _MAX_FIELDS = 10
+NOT_RECORDED = "not recorded"
 
 
 def format_value(value: Any, fmt: str) -> str:
@@ -75,42 +78,35 @@ def _short_time(when: datetime) -> str:
     return f"{hour}:{when.minute:02d} {'AM' if when.hour < 12 else 'PM'}"
 
 
-_TIMESTAMP_KEYS = ("snapshot_ts", "updated_at")
-_DATE_KEYS = ("data_date", "end_date")
+def _as_of_label(as_of: str) -> str:
+    when = _parse_when(as_of)
+    if when is None:
+        return ""
+    if when.tzinfo is not None:
+        when = when.astimezone()  # server local time
+    if when.date() == date.today():
+        return _short_time(when)
+    return f"{_short_date(when)}, {_short_time(when)}"
 
 
-def freshness_label(payload: Any) -> str:
-    """'as of Oct 7, 2:30 PM' from a snapshot/update timestamp, else 'for Oct 6'
-    from a data date. Looks at the top level, then one level down (nested
-    payloads like sales' daily/summary, or the first row)."""
-    candidates: list[dict[str, Any]] = []
-    if isinstance(payload, dict):
-        candidates.append(payload)
-        candidates.extend(v for v in payload.values() if isinstance(v, dict))
-        rows = payload.get("rows")
-        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-            candidates.append(rows[0])
-    for keys, as_timestamp in ((_TIMESTAMP_KEYS, True), (_DATE_KEYS, False)):
-        for candidate in candidates:
-            for key in keys:
-                when = _parse_when(candidate.get(key))
-                if when is None:
-                    continue
-                if as_timestamp and len(str(candidate[key])) > 10:
-                    return f"as of {_short_date(when)}, {_short_time(when)}"
-                return f"for {_short_date(when)}"
-    return ""
-
-
-def _source_label(source: str) -> str:
-    return source.split("#", 1)[0].replace("_", " ")
-
-
-def _footer(evidence: dict[str, Any]) -> ContextBlock:
-    parts: dict[str, None] = {}  # ordered set: repeated calls of one tool share a label
-    for source, payload in evidence.items():
-        fresh = freshness_label(payload)
-        parts[f"{_source_label(source)} · {fresh}" if fresh else _source_label(source)] = None
+def _footer(evidence: Mapping[str, Evidence], used: set[str], lines: list[str]) -> ContextBlock | None:
+    parts: dict[str, None] = {}  # ordered set
+    kinds: set[str] = set()
+    for key, item in evidence.items():
+        if used and key not in used:
+            continue
+        if item.source == "computed":
+            continue
+        kinds.add(item.source)
+        when = _as_of_label(item.as_of)
+        name = "Core: live" if item.source == "core" else "v2: snapshot"
+        parts[f"{name} {when}".strip()] = None
+    if kinds == {"core", "v2"}:
+        parts["Live and snapshot data combined"] = None
+    for line in lines:
+        parts[line] = None
+    if not parts:
+        return None
     return ContextBlock(elements=[MarkdownTextObject(text="  |  ".join(parts))])
 
 
@@ -122,12 +118,19 @@ def _headline_block(headline: str) -> SectionBlock:
     return SectionBlock(text=f"*{headline.replace('*', '').strip()}*")
 
 
-def _kpi_block(kpis: list[Kpi], evidence: dict[str, Any]) -> SectionBlock:
-    fields = []
-    for kpi in kpis[:_MAX_FIELDS]:
-        value = resolve_path(evidence.get(kpi.source), kpi.field)
-        shown = "—" if is_missing(value) else format_value(value, kpi.format)
-        fields.append(MarkdownTextObject(text=f"*{kpi.label}*\n{shown}"))
+def _kpi_text(kpi: Kpi, evidence: Mapping[str, Evidence]) -> str:
+    item = evidence.get(kpi.source)
+    data = item.data if item else None
+    value = resolve_path(data, kpi.field)
+    if is_missing(value):
+        return "—"
+    if never_read(data, kpi.field):
+        return NOT_RECORDED
+    return format_value(value, kpi.format)
+
+
+def _kpi_block(kpis: list[Kpi], evidence: Mapping[str, Evidence]) -> SectionBlock:
+    fields = [MarkdownTextObject(text=f"*{kpi.label}*\n{_kpi_text(kpi, evidence)}") for kpi in kpis[:_MAX_FIELDS]]
     return SectionBlock(fields=fields)
 
 
@@ -160,7 +163,13 @@ def _cell(text: str, width: int, numeric: bool) -> str:
     return text.rjust(width) if numeric else text.ljust(width)
 
 
-def _table_blocks(table: Table, evidence: dict[str, Any]) -> list[Block]:
+def _cell_text(row: dict[str, Any], column: Column) -> str:
+    if row.get("daysStored") == 0 and column.format in _NUMERIC_FORMATS:
+        return NOT_RECORDED
+    return format_value(row.get(column.field), column.format)
+
+
+def _table_blocks(table: Table, evidence: Mapping[str, Evidence]) -> list[Block]:
     rows = table_rows(evidence, table)
     if table.sort:
         field = table.sort.lstrip("-")
@@ -169,7 +178,7 @@ def _table_blocks(table: Table, evidence: dict[str, Any]) -> list[Block]:
         rows = sorted(numeric, key=_sort_key(field), reverse=table.sort.startswith("-")) + other
     shown, hidden = rows[: table.limit], max(0, len(rows) - table.limit)
 
-    cells = [[format_value(row.get(c.field), c.format) for c in table.columns] for row in shown]
+    cells = [[_cell_text(row, c) for c in table.columns] for row in shown]
     widths = [max([len(c.label)] + [len(r[i]) for r in cells]) for i, c in enumerate(table.columns)]
     widths = _fit_widths(table.columns, widths)
     numeric_cols = [c.format in _NUMERIC_FORMATS for c in table.columns]
@@ -189,11 +198,8 @@ def _body_blocks(body: str) -> list[Block]:
     return list(_split_sections(body)) if body.strip() else []
 
 
-def render(
-    spec: AnswerSpec, evidence: dict[str, Any], severities: dict[str, str] | None = None
-) -> tuple[str, list[Block]]:
-    """Return (plain fallback text, Slack blocks). `severities` maps fact id to
-    info/warn/good; warn insights get a warning marker."""
+def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]) -> tuple[str, list[Block]]:
+    """Return (plain fallback text, Slack blocks)."""
     blocks: list[Block] = []
     text_lines: list[str] = []
     if spec.headline:
@@ -224,13 +230,9 @@ def render(
         if spec.body:
             text_lines.append(spec.body)
 
-    if spec.insights:
-        marks = severities or {}
-        lines = [f"{':warning:' if marks.get(i.id) == 'warn' else ':bulb:'} {_clean(i.text)}" for i in spec.insights]
-        blocks.append(SectionBlock(text="\n".join(lines)))
-        text_lines.extend(i.text for i in spec.insights)
-
     blocks = blocks[: _SLACK_MAX_BLOCKS - 1]
-    if evidence:
-        blocks.append(_footer(evidence))
+    footer_block = _footer(evidence, spec.sources(), footer)
+    if footer_block is not None:
+        blocks.append(footer_block)
+        text_lines.extend(footer)
     return "\n".join(text_lines), blocks

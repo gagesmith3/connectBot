@@ -5,7 +5,14 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.connectbot.answer_spec import parse_answer_spec
+from src.connectbot.answer_spec import AnswerSpec
+from src.connectbot.answer_spec import parse_answer_spec as _parse
+from tests.conftest import as_evidence, make_evidence
+
+
+def parse_answer_spec(raw: Any, evidence: dict[str, Any]) -> AnswerSpec | None:
+    return _parse(raw, as_evidence(evidence))
+
 
 BREAKDOWN = {
     "group_by": "stud_size",
@@ -124,30 +131,6 @@ def test_unknown_layout_falls_back_to_prose() -> None:
     assert spec.layout == "prose"
 
 
-def test_insights_must_cite_a_computed_fact() -> None:
-    raw = json.dumps(
-        {
-            "layout": "quick",
-            "headline": "x",
-            "insights": [
-                {"id": "heading_overall.vs_plan", "text": "Running 26% behind plan."},
-                {"id": "made.up", "text": "Best week ever."},
-            ],
-        }
-    )
-    spec = parse_answer_spec(raw, {"heading_overall": {}}, fact_ids={"heading_overall.vs_plan"})
-    assert spec is not None
-    assert [i.id for i in spec.insights] == ["heading_overall.vs_plan"]
-
-
-def test_at_most_two_insights() -> None:
-    ids = {"a", "b", "c"}
-    raw = json.dumps({"layout": "quick", "headline": "x", "insights": [{"id": i, "text": i} for i in sorted(ids)]})
-    spec = parse_answer_spec(raw, {"backlog": {}}, fact_ids=ids)
-    assert spec is not None
-    assert len(spec.insights) == 2
-
-
 def test_rundown_sections_validate_against_their_own_source() -> None:
     raw = json.dumps(
         {
@@ -181,3 +164,57 @@ def test_rundown_without_usable_sections_downgrades() -> None:
     spec = parse_answer_spec(raw, {"backlog": {}})
     assert spec is not None
     assert spec.layout == "quick"
+
+
+def test_source_must_be_an_evidence_key() -> None:
+    evidence = {
+        "v2_heading_totals#1": {"data": [{"actualStuds": 1}]},
+        "v2_heading_totals#2": {"data": [{"actualStuds": 2}]},
+    }
+    raw = {
+        "layout": "quick",
+        "headline": "x",
+        "status": "answered",
+        "kpis": [
+            {"source": "heading", "field": "data.0.actualStuds", "label": "a"},
+            {"source": "v2_heading_totals#2", "field": "data.0.actualStuds", "label": "b"},
+        ],
+    }
+    spec = parse_answer_spec(raw, evidence)
+    assert spec is not None
+    assert [(k.source, k.field) for k in spec.kpis] == [("v2_heading_totals#2", "data.0.actualStuds")]
+
+
+def test_computed_source_resolves() -> None:
+    data = {"lots_by_size": [{"size": "1/4-20", "lots": 27}]}
+    evidence = {"computed#1": make_evidence("computed#1", data, tool="code_execution")}
+    raw = {
+        "layout": "table",
+        "headline": "By size",
+        "status": "answered",
+        "table": {
+            "source": "computed#1",
+            "rows": "lots_by_size",
+            "columns": [{"field": "size", "label": "Size"}, {"field": "lots", "label": "Lots", "format": "int"}],
+        },
+    }
+    spec = parse_answer_spec(raw, evidence)
+    assert spec is not None and spec.table is not None and spec.table.source == "computed#1"
+
+
+def test_dict_input_and_status() -> None:
+    spec = parse_answer_spec({"layout": "prose", "headline": "Nothing on record", "status": "no_data"}, {})
+    assert spec is not None and spec.status == "no_data"
+    other = parse_answer_spec({"layout": "prose", "headline": "x", "status": "bogus"}, {})
+    assert other is not None and other.status == "answered"
+
+
+def test_list_index_in_a_field_path() -> None:
+    evidence = {"v2_heading_totals#1": {"data": [{"plan": {"percentOfPlan": 91.2}}]}}
+    raw = {
+        "layout": "quick",
+        "headline": "x",
+        "kpis": [{"field": "data.0.plan.percentOfPlan", "label": "Of plan", "format": "pct"}],
+    }
+    spec = parse_answer_spec(raw, evidence)
+    assert spec is not None and len(spec.kpis) == 1
