@@ -514,7 +514,7 @@ def _as_of(entry: Entry, data: Any, fetched_at: datetime) -> str:
             for key in ("loadedAt", "capturedAt"):
                 if isinstance(where.get(key), str):
                     return str(where[key])
-    return fetched_at.isoformat(timespec="seconds")
+    return fetched_at.astimezone().isoformat(timespec="seconds")  # server local time (Eastern)
 
 
 def _shrink(entry: Entry, data: Any) -> str:

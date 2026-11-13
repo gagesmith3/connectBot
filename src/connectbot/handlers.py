@@ -33,6 +33,7 @@ from .v2_client import V2Client
 logger = logging.getLogger(__name__)
 
 _LOADING_FRAMES = (".", "..", "...")
+_ANIMATION_STOP_SECONDS = 5.0
 _DEV_PREFIX = "[DEV]"
 _DEV_FULL_PREFIX = "[DEV FULL]"
 PLANNER_MAX_TOKENS = 2000
@@ -139,8 +140,16 @@ def _start_animation(
                 logger.debug("Loading animation update skipped: %s", error)
                 break
 
-    threading.Thread(target=_animate, name="loading-animation", daemon=True).start()
-    return stop.set
+    thread = threading.Thread(target=_animate, name="loading-animation", daemon=True)
+    thread.start()
+
+    def _stop() -> None:
+        """Stop, and wait for a frame already on its way to Slack: if it landed after the
+        answer it would overwrite it and leave the message stuck on the dots."""
+        stop.set()
+        thread.join(timeout=_ANIMATION_STOP_SECONDS)
+
+    return _stop
 
 
 def _finalize(

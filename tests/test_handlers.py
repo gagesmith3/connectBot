@@ -226,3 +226,31 @@ def test_build_agent_adds_the_fast_explainer_unless_switched_off() -> None:
     off = build_agent(make_settings(fast_model=""), sdk=FakeClaude(), core=data.core(), v2=data.v2())
     assert on._fast is not None and on._fast.model == "claude-haiku-5-5" and on._fast.thinking is False
     assert off._fast is None
+
+
+def test_final_answer_is_never_overwritten_by_a_late_loading_frame() -> None:
+    import threading
+    import time
+
+    from src.connectbot.handlers import _finalize, _start_animation
+
+    class SlowSlack(FakeSlack):
+        """A loading frame takes 0.3s to reach Slack; `updates` is the order Slack applies them."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.frame_in_flight = threading.Event()
+
+        def chat_update(self, **kwargs: Any) -> dict[str, Any]:
+            if kwargs.get("text") in (".", "..", "..."):
+                self.frame_in_flight.set()
+                time.sleep(0.3)
+            return super().chat_update(**kwargs)
+
+    slack = SlowSlack()
+    placeholder = {"ts": "100.1"}
+    stop = _start_animation(slack, "D1", placeholder, interval=0.01)
+    assert slack.frame_in_flight.wait(2)
+    _finalize(slack, "D1", placeholder, "the answer", [SectionBlock(text="the answer")], stop)
+    time.sleep(0.5)
+    assert slack.updates[-1]["text"] == "the answer"

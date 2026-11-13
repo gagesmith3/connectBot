@@ -83,3 +83,8 @@ def test_planner_marks_each_question_simple_or_full() -> None:
     assert set(schema["required"]) == {"calls", "depth"}
     text = planner_system(ENTRIES, False)[0]["text"]
     assert '"depth"' in text and '"simple"' in text and '"full"' in text
+
+
+def test_explainer_is_told_times_are_eastern() -> None:
+    text = system_prompt()[0]["text"]
+    assert "US Eastern" in text and "never UTC" in text

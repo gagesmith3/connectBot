@@ -382,3 +382,17 @@ def test_without_a_fast_model_a_simple_question_uses_the_careful_model(tmp_path:
     result = h.ask("machines in stock?")
     assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
     assert result.dev_info["model"] == "claude-sonnet-5-5"
+
+
+def test_core_results_are_stamped_in_server_local_time_not_utc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import UTC
+
+    fetched = datetime(2026, 10, 7, 18, 5, 0, tzinfo=UTC)
+    monkeypatch.setattr("src.connectbot.readonly_http._now", lambda: fetched)
+    h = Harness(tmp_path, [plan(("core_equipment_stock", {})), msg(submit())])
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("machines in stock?")
+
+    local = fetched.astimezone().isoformat(timespec="seconds")
+    assert result.evidence["core_equipment_stock#1"].as_of == local
+    assert f"as of {local}" in h.explain_prompt()
