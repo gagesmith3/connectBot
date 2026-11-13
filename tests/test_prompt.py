@@ -30,6 +30,7 @@ def test_explainer_prompt_has_the_rules_and_no_date_or_tool_list() -> None:
         "2015",
         "no sales target or quota",
         "can only read",
+        "in the same reply",
     ):
         assert phrase in text, phrase
     assert "2026-10-07" not in text and "U_" not in text

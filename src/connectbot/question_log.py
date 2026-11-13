@@ -41,6 +41,7 @@ class QuestionLog:
         worked_out_rows: int | None,
         seconds: float,
         spend: dict[str, Any] | None = None,
+        timings: dict[str, float] | None = None,
     ) -> None:
         line = {
             "ts": datetime.now().isoformat(timespec="seconds"),
@@ -56,6 +57,8 @@ class QuestionLog:
         if spend:
             for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "dollars"):
                 line[key] = spend.get(key)
+        for step, step_seconds in (timings or {}).items():
+            line[f"{step}_s"] = round(step_seconds, 2)
         try:
             with self._lock:
                 self._path.parent.mkdir(parents=True, exist_ok=True)

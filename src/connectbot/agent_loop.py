@@ -108,6 +108,8 @@ class _Turn:
     bounces: int = 0
     rounds: int = 0
     fetched_more: bool = False
+    fetched: dict[str, str] = field(default_factory=dict)
+    timings: dict[str, float] = field(default_factory=lambda: {"plan": 0.0, "fetch": 0.0, "explain": 0.0})
 
     def next_key(self, name: str) -> str:
         self.counters[name] = self.counters.get(name, 0) + 1
@@ -172,6 +174,7 @@ class Agent:
             worked_out_rows=None,
             seconds=time.monotonic() - turn.started,
             spend=turn.spend.as_dict(),
+            timings=turn.timings,
         )
         logger.info(
             "Answered (%s) in %.1fs, %s Claude calls, ~$%.4f",
@@ -204,7 +207,9 @@ class Agent:
             if time.monotonic() - turn.started > self._settings.claude_deadline_seconds:
                 raise _Stop(TOO_LONG)
             turn.rounds += 1
+            began = time.monotonic()
             response = self._claude.create(system=system, tools=tools, messages=messages)
+            turn.timings["explain"] += time.monotonic() - began
             turn.spend.add(self._claude.model, getattr(response, "usage", None))
             messages.append({"role": "assistant", "content": response.content})
 
@@ -241,11 +246,13 @@ class Agent:
             messages.append({"role": "user", "content": results})
 
     def _plan(self, turn: _Turn, context: str) -> list[Any]:
+        began = time.monotonic()
         response = self._planner.create(
             system=self._plan_system[turn.audience.sales],
             messages=[{"role": "user", "content": context}],
             output_format=self._plan_schema[turn.audience.sales],
         )
+        turn.timings["plan"] += time.monotonic() - began
         turn.spend.add(self._planner.model, getattr(response, "usage", None))
         if response.stop_reason == "refusal":
             return []
@@ -268,11 +275,14 @@ class Agent:
     # --- fetching -------------------------------------------------------------
 
     def _fetch(self, turn: _Turn, planned: list[Any]) -> list[str]:
-        """Run planned calls (offered, valid ones in parallel); one note per call, in order."""
+        """Run planned calls (offered, valid ones in parallel); one note per call, in order.
+        A call already fetched for this question is not sent again."""
+        began = time.monotonic()
         prepared: list[_Call | str] = [self._prepare(turn, raw) for raw in planned]
         runnable = [c for c in prepared if isinstance(c, _Call)]
         with ThreadPoolExecutor(max_workers=max(1, len(runnable))) as pool:
             responses = list(pool.map(self._get, runnable))
+        turn.timings["fetch"] += time.monotonic() - began
         by_call = dict(zip(map(id, runnable), responses, strict=True))
         notes: list[str] = []
         for item in prepared:
@@ -293,6 +303,9 @@ class Agent:
             problem = _validate(entry, params)
         if problem:
             return f"[error] {name}: {problem}"
+        key = turn.fetched.get(_signature(entry, params))
+        if key:
+            return f"[already fetched] {name} {json.dumps(params, default=str)}: the result is [{key}] above"
         return _Call(entry=entry, params=params)
 
     def _get(self, call: _Call) -> tuple[DataResponse, float]:
@@ -324,6 +337,7 @@ class Agent:
         turn.evidence[key] = Evidence(
             key=key, tool=entry.name, source=entry.source, params=dict(call.params), data=gated, as_of=as_of, rows=rows
         )
+        turn.fetched[_signature(entry, call.params)] = key
         logger.info("Tool %s %s -> 200 rows=%s %.2fs", entry.name, call.params, rows, seconds)
         turn.calls.append({"tool": entry.name, "params": call.params, "status": 200, "rows": rows, "key": key})
         return f"[{key}] {entry.name} {shown_params}, as of {as_of}, {rows} rows:\n{_shrink(entry, gated)}"
@@ -391,11 +405,16 @@ class Agent:
             "bounces": turn.bounces,
             "fetched_more": turn.fetched_more,
             "spend": turn.spend.as_dict(),
+            "timings": {step: round(seconds, 2) for step, seconds in turn.timings.items()},
             "seconds": round(time.monotonic() - turn.started, 2),
         }
 
 
 # --- helpers ------------------------------------------------------------------
+
+
+def _signature(entry: Entry, params: dict[str, Any]) -> str:
+    return f"{entry.name} {json.dumps(params, sort_keys=True, default=str)}"
 
 
 def _tool_result(use_id: str, content: str, error: bool = False) -> dict[str, Any]:

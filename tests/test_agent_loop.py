@@ -296,3 +296,23 @@ def test_question_log_and_dev_info_carry_spend(tmp_path: Path) -> None:
     line = h.log_lines()[0]
     assert line["tools"] == ["core_equipment_stock"] and line["outcome"] == "answered"
     assert line["dollars"] == spend["dollars"] and line["calls"] == 2
+
+
+def test_a_call_already_fetched_is_not_fetched_again(tmp_path: Path) -> None:
+    stock = ("core_equipment_stock", {})
+    h = Harness(tmp_path, [plan(stock), msg(more("toolu_m", "the stock again")), plan(stock), msg(submit())])
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("stock?")
+    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
+    note = h.last_results(3)[0]["content"]
+    assert "already fetched" in note and "core_equipment_stock#1" in note and "QUICKSHOT" not in note
+
+
+def test_dev_info_and_log_split_the_time_by_step(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [plan(("core_equipment_stock", {})), msg(submit())])
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("stock?")
+    assert set(result.dev_info["timings"]) == {"plan", "fetch", "explain"}
+    assert all(seconds >= 0 for seconds in result.dev_info["timings"].values())
+    line = h.log_lines()[0]
+    assert {"plan_s", "fetch_s", "explain_s"} <= set(line)

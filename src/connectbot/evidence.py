@@ -26,6 +26,9 @@ def dev_lines(dev_info: Mapping[str, Any]) -> list[str]:
     ]
     if dev_info.get("planner"):
         lines[0] += f", planner {dev_info['planner']}"
+    timings = dev_info.get("timings")
+    if timings:
+        lines[1] += " (" + ", ".join(f"{step} {seconds}s" for step, seconds in timings.items()) + ")"
     spend = dev_info.get("spend")
     if spend:
         lines.append(
