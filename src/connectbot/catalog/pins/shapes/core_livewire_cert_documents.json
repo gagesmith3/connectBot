@@ -1,0 +1,7 @@
+{
+ "certId": "integer",
+ "exactFiles": "array",
+ "exactFolderFound": "boolean",
+ "potentialMatches": "array",
+ "shareAvailable": "boolean"
+}

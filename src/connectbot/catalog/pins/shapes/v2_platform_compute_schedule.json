@@ -1,0 +1,14 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].jobName": "string",
+ "data[].label": "string",
+ "data[].nextRunAt": "string",
+ "data[].publishedAt": "string",
+ "data[].tier": "string",
+ "data[].timeoutS": "integer",
+ "data[].triggerText": "string",
+ "meta": "object",
+ "meta.publishedAt": "string",
+ "meta.total": "integer"
+}

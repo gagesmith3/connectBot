@@ -1,0 +1,137 @@
+# GETs deliberately not catalogued, each with its reason. The coverage test needs every
+# pinned GET to be either an entry or listed here.
+
+[[excluded]]
+source = "core"
+path = "/ready"
+reason = "ops readiness; /health is catalogued"
+
+[[excluded]]
+source = "core"
+path = "/me/drawer"
+reason = "per signed-in user; the key is a service login"
+
+[[excluded]]
+source = "core"
+path = "/me/tickets/count"
+reason = "per signed-in user; the key is a service login"
+
+[[excluded]]
+source = "core"
+path = "/platform/users"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/users/{login}"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/users/{login}/roles"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/users/{login}/permissions"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/roles"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/roles/{roleName}/permissions"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/permissions"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/groups"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/platform/groups/{type}/{group}/members"
+reason = "admin; the key is never granted manage_roles / manage_groups"
+
+[[excluded]]
+source = "core"
+path = "/livewire/certs/{id}/documents/file"
+reason = "file bytes"
+
+[[excluded]]
+source = "core"
+path = "/livewire/cert-uploads/file"
+reason = "file bytes"
+
+[[excluded]]
+source = "core"
+path = "/livewire/cert-uploads"
+reason = "upload workflow helper"
+
+[[excluded]]
+source = "core"
+path = "/livewire/cert-uploads/target"
+reason = "upload workflow helper"
+
+[[excluded]]
+source = "core"
+path = "/equipment/builds/{ref}/lines/{lineId}/candidates"
+reason = "edit-flow helper; equipment_build_edit not granted"
+
+[[excluded]]
+source = "core"
+path = "/equipment/builds/{ref}/lines/{lineId}/next-serial"
+reason = "edit-flow helper; equipment_build_edit not granted"
+
+[[excluded]]
+source = "core"
+path = "/equipment/builds/{ref}/shipments"
+reason = "edit-flow helper; equipment_build_edit not granted"
+
+[[excluded]]
+source = "core"
+path = "/equipment/serials/next"
+reason = "edit helper; equipment_create not granted"
+
+[[excluded]]
+source = "core"
+path = "/equipment/config"
+reason = "manage_equipment not granted"
+
+[[excluded]]
+source = "core"
+path = "/equipment/repairs/{ref}/pictures"
+reason = "images"
+
+[[excluded]]
+source = "core"
+path = "/orders/quotes/rates"
+reason = "internal rates: hidden from everyone"
+
+[[excluded]]
+source = "core"
+path = "/orders/pallets/{id}/candidates"
+reason = "packing workflow helper"
+
+[[excluded]]
+source = "core"
+path = "/orders/pallets/lot-check"
+reason = "packing workflow helper"
+
+[[excluded]]
+source = "core"
+path = "/heading/tv"
+reason = "TV view of /heading/headers"
+
+[[excluded]]
+source = "core"
+path = "/orders/shipments/{id}"
+reason = "no shipment exists yet, so its response shape cannot be pinned and gated; catalogue it once one does"

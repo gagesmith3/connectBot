@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].analysis": "null",
+ "data[].contact": "null",
+ "data[].customer": "string",
+ "data[].endUser": "null",
+ "data[].gunSerial": "string",
+ "data[].intake": "null",
+ "data[].machineSerial": "string",
+ "data[].notes": "null",
+ "data[].receivedAt": "string",
+ "data[].ref": "string",
+ "data[].stage": "string",
+ "data[].stageLabel": "string",
+ "data[].status": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

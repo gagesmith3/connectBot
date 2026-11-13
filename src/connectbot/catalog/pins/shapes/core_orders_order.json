@@ -1,0 +1,23 @@
+{
+ "customerId": "string",
+ "customerName": "string",
+ "customerPo": "string",
+ "id": "integer",
+ "isClosed": "boolean",
+ "lastSavedAt": "string",
+ "lines": "array",
+ "lines[]": "object",
+ "lines[].description": "string",
+ "lines[].itemId": "string",
+ "lines[].lineNumber": "null",
+ "lines[].qtyOrdered": "number",
+ "lines[].qtyShipped": "number",
+ "orderDate": "string",
+ "orderNumber": "string",
+ "qtyOrdered": "number",
+ "qtyOutstanding": "number",
+ "qtyShipped": "number",
+ "reviewReason": "null",
+ "shippedPct": "number",
+ "status": "string"
+}

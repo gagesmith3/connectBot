@@ -221,7 +221,6 @@ def test_no_v1_paths(real: tuple) -> None:
     assert not [p for p in paths if p.startswith("/v1")]
 
 
-@pytest.mark.xfail(strict=True, reason="entries arrive in Task 5")
 def test_every_pinned_get_is_catalogued_or_excluded(real: tuple) -> None:
     entries, excluded, pins, _ = real
     covered = {(e.source, e.path) for e in entries}
@@ -263,8 +262,6 @@ def test_every_money_like_field_is_classified(real: tuple) -> None:
                 continue
             if any(path == g or path.startswith(g + ".") or path.startswith(g + "[]") for g in gated):
                 continue
-            if e.audience == "sales":
-                continue  # the whole endpoint is restricted
             unclassified.append((e.name, path))
     assert unclassified == []
 
@@ -273,3 +270,10 @@ def test_tool_definitions_are_deterministic(real: tuple) -> None:
     entries, _, _, _ = real
     first = json.dumps(tool_definitions(entries, audience_sales=True))
     assert first == json.dumps(tool_definitions(list(reversed(entries)), audience_sales=True))
+
+
+def test_real_defaults_are_read(real: tuple) -> None:
+    _, _, _, defaults = real
+    assert "cost" in defaults.money_like_pattern and "cost" in defaults.hidden_name_pattern
+    assert all(isinstance(summary, str) for summary in defaults.groups.values())
+    assert set(defaults.groups) == {"Heading", "Studhub", "Wire", "Equipment", "Orders", "Sales", "Search", "Platform"}

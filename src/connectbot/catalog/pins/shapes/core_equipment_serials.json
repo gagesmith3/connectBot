@@ -1,0 +1,16 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].builtDate": "string",
+ "data[].location": "string",
+ "data[].name": "string",
+ "data[].owner": "string",
+ "data[].serial": "string",
+ "data[].spec": "string",
+ "data[].status": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

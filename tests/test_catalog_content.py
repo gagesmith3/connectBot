@@ -1,0 +1,178 @@
+"""What the catalogue entries must say and gate, and that nothing the old bot
+answered is left without a tool.
+
+`CATALOG_TEST_DIR` (env) points these tests at another catalogue directory, so
+they can be shown to fail on a broken copy.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+from src.connectbot.catalog import Entry, load_catalog
+
+PARITY = {
+    "backlog": ["core_studhub_lot_backlog", "core_studhub_trim_backlog", "v2_heading_summary"],
+    "backlog_breakdown": ["core_studhub_lots"],
+    "backlog_lots": ["core_studhub_lots"],
+    "heading": ["core_heading_planning", "core_heading_headers", "v2_heading_headers"],
+    "heading_overall": ["core_heading_planning", "v2_heading_summary"],
+    "heading_summary": ["v2_heading_summary", "v2_heading_totals"],
+    "sales": ["v2_sales_summary"],
+    "sage_trend": ["v2_sales_totals"],
+    "equipment_sold": ["v2_sales_equipment"],
+    "equipment_stock": ["core_equipment_stock"],
+    "equipment_builds": ["core_equipment_builds"],
+    "equipment_repairs": ["core_equipment_repairs"],
+    "equipment_repairs_history": ["v2_equipment_repair_events", "v2_equipment_repairs_daily"],
+    "equipment_parts": ["core_equipment_build_needs"],  # partial until Core has parts/low (O1)
+    "livewire_inventory": ["core_livewire_spools"],
+    "livewire_usage": ["core_livewire_usage"],
+    "livewire_demand": ["core_livewire_demand"],
+    "compute_runs": ["v2_platform_compute_runs"],
+}
+
+QUOTE_COSTS = (
+    "costTotal",
+    "materialCost",
+    "laborCost",
+    "toolingCost",
+    "trimmingCost",
+    "finishingCost",
+    "markupPercent",
+)
+
+EXCLUDED = {
+    "/ready",
+    "/me/drawer",
+    "/me/tickets/count",
+    "/platform/users",
+    "/platform/users/{login}",
+    "/platform/users/{login}/roles",
+    "/platform/users/{login}/permissions",
+    "/platform/roles",
+    "/platform/roles/{roleName}/permissions",
+    "/platform/permissions",
+    "/platform/groups",
+    "/platform/groups/{type}/{group}/members",
+    "/livewire/certs/{id}/documents/file",
+    "/livewire/cert-uploads/file",
+    "/livewire/cert-uploads",
+    "/livewire/cert-uploads/target",
+    "/equipment/builds/{ref}/lines/{lineId}/candidates",
+    "/equipment/builds/{ref}/lines/{lineId}/next-serial",
+    "/equipment/builds/{ref}/shipments",
+    "/equipment/serials/next",
+    "/equipment/config",
+    "/equipment/repairs/{ref}/pictures",
+    "/orders/quotes/rates",
+    "/orders/pallets/{id}/candidates",
+    "/orders/pallets/lot-check",
+    "/heading/tv",
+    "/orders/shipments/{id}",
+}
+
+
+@pytest.fixture(scope="module")
+def catalog() -> tuple[dict[str, Entry], list]:
+    directory = os.environ.get("CATALOG_TEST_DIR")
+    entries, excluded = load_catalog(Path(directory) if directory else None)
+    return {e.name: e for e in entries}, excluded
+
+
+def test_heading_entries_carry_the_provisional_note(catalog: tuple) -> None:
+    entries, _ = catalog
+    heading = [e for name, e in entries.items() if name.startswith("v2_heading_")]
+    assert len(heading) == 5
+    for e in heading:
+        assert "so far" in e.notes and "not recorded" in e.notes and "2025-01-21" in e.notes, e.name
+
+
+def test_core_heading_entries_say_so_far(catalog: tuple) -> None:
+    entries, _ = catalog
+    assert "so far" in entries["core_heading_planning"].notes
+    assert "2025-01-21" in entries["core_heading_planning"].notes
+
+
+def test_sales_entries_carry_definition_and_quota_note(catalog: tuple) -> None:
+    entries, _ = catalog
+    for name, e in entries.items():
+        if name.startswith("v2_sales_"):
+            assert "no sales target or quota" in e.notes, name
+    for name in ("v2_sales_summary", "v2_sales_totals", "v2_sales_items", "v2_sales_equipment"):
+        assert "newer definition" in entries[name].notes, name
+    for name in ("v2_sales_quotes", "v2_sales_quote_totals", "v2_sales_totals"):
+        assert "2026-04-01" in entries[name].notes, name
+
+
+def test_equipment_entries_carry_start_date(catalog: tuple) -> None:
+    entries, _ = catalog
+    for name, e in entries.items():
+        if name.startswith("v2_equipment_"):
+            assert "Equipment activity starts 2025-01-24" in e.notes, name
+
+
+def test_quote_cost_fields_hidden_for_everyone(catalog: tuple) -> None:
+    entries, _ = catalog
+    lists = {"core_orders_quotes": "data[].lines[].", "core_orders_quote": "lines[]."}
+    for name, prefix in lists.items():
+        hidden = set(entries[name].hidden)
+        for field in QUOTE_COSTS:
+            assert prefix + field in hidden, (name, field)
+        assert prefix + "rates" in hidden and prefix + "inputs.overrides" in hidden
+        assert set(entries[name].restricted) == {prefix + "sellTotal", prefix + "unitPrice"}
+    pricing = entries["core_orders_quote_pricing"]
+    for subtree in ("pricing.costTotal", "pricing.labor", "pricing.material", "pricing.rates", "pricing.marginAmount"):
+        assert subtree in pricing.hidden
+    assert all(
+        entries[n].audience == "sales" for n in ("core_orders_quotes", "core_orders_quote", "core_orders_quote_pricing")
+    )
+
+
+def test_quote_pricing_offers_no_rate_overrides(catalog: tuple) -> None:
+    entries, _ = catalog
+    offered = {p.name for p in entries["core_orders_quote_pricing"].params}
+    assert offered == {"part", "quantity", "plate", "pass", "clean", "trim", "tariff"}
+
+
+def test_units_open_dollars_restricted(catalog: tuple) -> None:
+    entries, _ = catalog
+    assert entries["v2_sales_equipment"].audience == "all"
+    assert set(entries["v2_sales_equipment"].restricted) == {
+        "data[].amount",
+        "meta.totals.mainEquipment",
+        "meta.totals.accessories",
+        "meta.totals.automation",
+    }
+    assert entries["v2_sales_items"].audience == "all"
+    assert set(entries["v2_sales_items"].restricted) == {"data[].amount", "meta.rangeAmount"}
+    for name in (
+        "v2_sales_summary",
+        "v2_sales_totals",
+        "v2_sales_customers",
+        "v2_sales_orders",
+        "v2_sales_lines",
+        "v2_sales_quotes",
+        "v2_sales_quote_totals",
+    ):
+        assert entries[name].audience == "sales", name
+
+
+def test_customer_quotes_restricted(catalog: tuple) -> None:
+    entries, _ = catalog
+    assert "quotes" in entries["core_orders_customer"].restricted
+
+
+def test_parity_tools_exist(catalog: tuple) -> None:
+    entries, _ = catalog
+    missing = {old: [t for t in tools if t not in entries] for old, tools in PARITY.items()}
+    assert {old: m for old, m in missing.items() if m} == {}
+
+
+def test_exclusions_match_the_table(catalog: tuple) -> None:
+    _, excluded = catalog
+    assert {x.path for x in excluded} == EXCLUDED
+    assert len(excluded) == len(EXCLUDED)

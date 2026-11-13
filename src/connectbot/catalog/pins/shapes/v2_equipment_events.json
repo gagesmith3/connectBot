@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actorClaim": "string",
+ "data[].detail": "string",
+ "data[].entryId": "integer",
+ "data[].eventDay": "string",
+ "data[].occurredAt": "string",
+ "data[].occurredAtRaw": "string",
+ "data[].recordedAt": "string",
+ "data[].serial": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.limit": "integer",
+ "meta.serial": "null",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.type": "null"
+}

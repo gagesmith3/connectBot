@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].activity": "string",
+ "data[].day": "string",
+ "data[].name": "string",
+ "data[].repairRef": "null",
+ "data[].serial": "string",
+ "data[].source": "string",
+ "data[].sourceId": "integer",
+ "data[].spec": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.activity": "null",
+ "meta.from": "string",
+ "meta.limit": "integer",
+ "meta.name": "null",
+ "meta.serial": "null",
+ "meta.spec": "null",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.type": "null"
+}

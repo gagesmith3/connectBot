@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].builds": "integer",
+ "data[].capturedAt": "string",
+ "data[].customers": "integer",
+ "data[].dueSoon": "integer",
+ "data[].isFinal": "boolean",
+ "data[].overdue": "integer",
+ "data[].snapshotDate": "string",
+ "data[].toBuild": "integer",
+ "data[].toShip": "integer",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

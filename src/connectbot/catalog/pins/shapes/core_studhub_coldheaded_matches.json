@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].active": "boolean",
+ "data[].chPartNumber": "null",
+ "data[].createdAt": "string",
+ "data[].description": "string",
+ "data[].flange": "string",
+ "data[].itemId": "integer",
+ "data[].iwtPartNumber": "null|string",
+ "data[].lastTransactionAt": "string",
+ "data[].length": "string",
+ "data[].match": "string",
+ "data[].material": "string",
+ "data[].quantity": "integer",
+ "data[].size": "string",
+ "data[].transactionCount": "integer",
+ "data[].updatedAt": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

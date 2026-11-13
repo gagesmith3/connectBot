@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].capturedAt": "string",
+ "data[].customer": "string",
+ "data[].dueDate": "string",
+ "data[].dueStatus": "string",
+ "data[].isFinal": "boolean",
+ "data[].lineNo": "integer",
+ "data[].name": "string",
+ "data[].ref": "string",
+ "data[].serial": "null",
+ "data[].snapshotDate": "string",
+ "data[].spec": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.type": "null"
+}

@@ -1,0 +1,16 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actorClaim": "string",
+ "data[].adjustmentId": "integer",
+ "data[].detail": "string",
+ "data[].lot": "integer",
+ "data[].occurredAt": "string",
+ "data[].occurredAtRaw": "string",
+ "data[].title": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

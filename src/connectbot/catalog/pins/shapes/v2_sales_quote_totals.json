@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].periodEnd": "string",
+ "data[].periodStart": "string",
+ "data[].quoteCount": "integer",
+ "data[].quotes": "number",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.groupBy": "string",
+ "meta.limit": "integer",
+ "meta.loadedAt": "string",
+ "meta.period": "string",
+ "meta.quotesCompleteFrom": "string",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

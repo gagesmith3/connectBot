@@ -1,0 +1,16 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].description": "string",
+ "data[].partId": "string",
+ "data[].partType": "string",
+ "data[].partTypeLabel": "string",
+ "data[].qty": "integer",
+ "data[].qtyOnHand": "number",
+ "data[].qtySource": "string",
+ "data[].qtySyncedAt": "null|string",
+ "data[].updatedAt": "string",
+ "meta": "object",
+ "meta.qtyUnavailable": "boolean",
+ "meta.total": "integer"
+}

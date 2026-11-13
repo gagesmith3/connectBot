@@ -1,0 +1,17 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].dimension": "string",
+ "data[].grade": "null",
+ "data[].label": "string",
+ "data[].materialCode": "null",
+ "data[].used180d": "number",
+ "data[].used30d": "number",
+ "data[].used365d": "number",
+ "data[].used90d": "number",
+ "data[].wireDia": "null",
+ "meta": "object",
+ "meta.generatedAt": "string",
+ "meta.source": "string",
+ "meta.total": "integer"
+}

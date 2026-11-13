@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].amount": "number",
+ "data[].customerId": "string",
+ "data[].customerName": "string",
+ "data[].customerPo": "string",
+ "data[].quoteDate": "string",
+ "data[].quoteNumber": "string",
+ "meta": "object",
+ "meta.customerId": "null",
+ "meta.from": "string",
+ "meta.limit": "integer",
+ "meta.loadedAt": "string",
+ "meta.quotes": "integer",
+ "meta.quotesCompleteFrom": "string",
+ "meta.rangeQuotes": "number",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

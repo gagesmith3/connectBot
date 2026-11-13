@@ -1,0 +1,22 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].amount": "number",
+ "data[].customerId": "string",
+ "data[].customerName": "string",
+ "data[].customerPo": "string",
+ "data[].isClosed": "boolean",
+ "data[].lineCount": "integer",
+ "data[].orderDate": "string",
+ "data[].orderNumber": "string",
+ "meta": "object",
+ "meta.customerId": "null",
+ "meta.from": "string",
+ "meta.limit": "integer",
+ "meta.loadedAt": "string",
+ "meta.orders": "integer",
+ "meta.rangeSales": "number",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

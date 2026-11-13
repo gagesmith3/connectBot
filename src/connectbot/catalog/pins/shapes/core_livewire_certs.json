@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].addedOn": "string",
+ "data[].certId": "integer",
+ "data[].chemistryEmpty": "boolean",
+ "data[].coe": "string",
+ "data[].displayStatus": "string",
+ "data[].heat": "string",
+ "data[].material": "string",
+ "data[].materialCode": "string",
+ "data[].status": "string",
+ "data[].wireDia": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

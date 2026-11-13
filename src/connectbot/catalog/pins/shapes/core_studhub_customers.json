@@ -1,0 +1,8 @@
+{
+ "data": "array",
+ "data[]": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

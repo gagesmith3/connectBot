@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].completedDate": "null",
+ "data[].completionPct": "integer",
+ "data[].createdDate": "string",
+ "data[].customer": "string",
+ "data[].dueDate": "string",
+ "data[].dueDateRaw": "string",
+ "data[].endUser": "string",
+ "data[].linesAssigned": "integer",
+ "data[].linesTotal": "integer",
+ "data[].notes": "null",
+ "data[].ref": "string",
+ "data[].requestedBy": "null",
+ "data[].stage": "string",
+ "data[].stageLabel": "string",
+ "data[].status": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

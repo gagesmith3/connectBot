@@ -1,0 +1,22 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actorClaim": "string",
+ "data[].adjustmentId": "integer",
+ "data[].location": "object",
+ "data[].location.from": "string",
+ "data[].location.to": "string",
+ "data[].occurredAt": "string",
+ "data[].owner": "object",
+ "data[].owner.from": "string",
+ "data[].owner.to": "string",
+ "data[].spoolId": "integer",
+ "data[].type": "string",
+ "data[].weight": "object",
+ "data[].weight.from": "integer",
+ "data[].weight.to": "integer",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

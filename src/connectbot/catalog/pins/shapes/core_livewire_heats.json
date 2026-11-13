@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].certAddedOn": "string",
+ "data[].certCount": "integer",
+ "data[].certId": "integer",
+ "data[].certStatus": "string",
+ "data[].certStatusStored": "string",
+ "data[].certWireDia": "string",
+ "data[].heat": "string",
+ "data[].material": "string",
+ "data[].materialCode": "string",
+ "data[].spoolCount": "integer",
+ "data[].totalWeight": "integer",
+ "data[].wireDia": "null|number",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

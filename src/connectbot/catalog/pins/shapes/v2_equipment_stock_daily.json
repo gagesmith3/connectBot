@@ -1,0 +1,15 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].capturedAt": "string",
+ "data[].isFinal": "boolean",
+ "data[].name": "string",
+ "data[].snapshotDate": "string",
+ "data[].spec": "string",
+ "data[].type": "string",
+ "data[].units": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

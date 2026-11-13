@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].buildsOpen": "integer",
+ "data[].buildsOverdue": "integer",
+ "data[].capturedAt": "string",
+ "data[].consumptionRule": "string",
+ "data[].isFinal": "boolean",
+ "data[].repairsOpen": "integer",
+ "data[].snapshotDate": "string",
+ "data[].stockLines": "integer",
+ "data[].stockUnits": "integer",
+ "data[].unitsTotal": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

@@ -1,0 +1,577 @@
+# Connect Core API read endpoints (/api/v1 on 9090): live state, as it is right now.
+# Parameter names must be ones Core lists as allowed (pins/core_routes.json).
+# A list route without page/perPage returns every row; /studhub/lots and
+# /livewire/spools page at most 200 rows (use code execution to read every page).
+
+[[entry]]
+name = "core_health"
+source = "core"
+path = "/health"
+group = "Platform"
+answers = "Whether the Core API (live data) is up right now."
+not_for = "When history was last loaded: use v2_platform_compute_runs."
+
+[[entry]]
+name = "core_search"
+source = "core"
+path = "/search"
+group = "Search"
+answers = "Find anything by name or number across Connect: lots, spools, heats, serials, builds, repairs, orders, customers, parts. Use it first when the user names something and you do not know what it is."
+not_for = "Lists or counts: use the specific tool for that record type."
+rows = "data"
+sample.q = "quickshot"
+params.q = "Text to search for (at least 2 characters)."
+params.limit = { type = "integer", description = "Most results per record type." }
+
+# --- Heading (live) ---------------------------------------------------------
+
+[[entry]]
+name = "core_heading_planning"
+source = "core"
+path = "/heading/planning"
+group = "Heading"
+answers = "Today's heading plan against actual, live: per header planned and actual studs, hours, rate, uptime and status; fleet totals, the projection to end of shift, the backlog at start and end, and hour-by-hour counts. 'How is heading going today', 'are we predicted to hit plan', 'how is National 2 running'."
+not_for = "Past weeks, months or years: use v2_heading_summary / v2_heading_totals / v2_heading_headers (stored history is the official record for closed days)."
+notes = "Live, today only unless date= is given; heading records start 2025-01-21. Today's figures are so far. 'Goal' for heading means the plan."
+open = ["hourly[].hours[].rate"]  # studs per hour
+params.date = "A past day, YYYY-MM-DD (default today)."
+
+[[entry]]
+name = "core_heading_headers"
+source = "core"
+path = "/heading/headers"
+group = "Heading"
+answers = "Every header right now: machine status, alarm, the active lot and part, counts against the lot, the mounted spool, last heartbeat."
+not_for = "Plan against actual: use core_heading_planning. History: use v2_heading_headers."
+notes = "Live. Today's figures are so far."
+rows = "data"
+
+[[entry]]
+name = "core_heading_header"
+source = "core"
+path = "/heading/headers/{id}"
+group = "Heading"
+answers = "One header right now: status, active lot, counts, mounted spool."
+not_for = "All headers: use core_heading_headers."
+notes = "Live. Today's figures are so far. id is the headId from core_heading_headers."
+sample_from = { tool = "core_heading_headers", field = "data[0].headId", param = "id" }
+params.id = "The header's headId."
+
+[[entry]]
+name = "core_heading_ondeck"
+source = "core"
+path = "/heading/ondeck"
+group = "Heading"
+answers = "The on-deck board: each header's queued lots in order, changeovers, the workload and estimated days of work per header."
+not_for = "Totals of the heading backlog: use core_studhub_lot_backlog."
+notes = "Live."
+# Board totals (backlog, changeovers, requests, studs/hour) and scheduler settings: not money.
+open = [
+  "totals",
+  "estimate.breakdown[].value",
+  "settings.accuracyThreshold.value",
+  "settings.changeoverTimeMinutes.value",
+  "settings.efficiencyFactor.value",
+  "settings.hoursPerWorkDay.value",
+  "settings.workDaysPerWeek.value",
+]
+
+# --- Studhub (lots, backlog, inventory) -------------------------------------
+
+[[entry]]
+name = "core_studhub_lot_backlog"
+source = "core"
+path = "/studhub/lot-backlog"
+group = "Studhub"
+answers = "The heading backlog right now: number of open lots and studs still to head. 'What's the backlog today'."
+not_for = "A breakdown by stud size, material, length or customer: count core_studhub_lots in code. Trim backlog: use core_studhub_trim_backlog."
+notes = "Live. This is the official total."
+
+[[entry]]
+name = "core_studhub_trim_backlog"
+source = "core"
+path = "/studhub/trim-backlog"
+group = "Studhub"
+answers = "Lots waiting at trimming right now, with part, quantity and counts: 'how many studs do we have to trim'."
+not_for = "The heading backlog: use core_studhub_lot_backlog."
+notes = "Live. Studs to trim is the sum of quantity less countMade over these lots: work it out in code and label it."
+rows = "data"
+
+[[entry]]
+name = "core_studhub_lots"
+source = "core"
+path = "/studhub/lots"
+group = "Studhub"
+answers = "Manufacturing lots with part (size, length, material, flange, thread), customer, quantity, count made, current step, priority and dates. Backlog breakdowns by stud size, material, length or customer are worked out from these records."
+not_for = "One lot: use core_studhub_lot. The backlog total: use core_studhub_lot_backlog."
+notes = "Live. Pages of at most 200 (page, perPage); meta.total is the full count. step = heading | threading | plating | trimming | rollSort | cleaning | packing | none. sort = lot | partId | quantity | customer | status | priority | createdAt | neededAt | completedAt (prefix - for descending)."
+rows = "data"
+params.q = "Free text (lot, part, customer)."
+params.customer = "Customer name."
+params.header = "Assigned header."
+params.heat = "Wire heat number."
+params.partId = "Part id."
+params.pfs = "Pre-finish sort flag."
+params.priority = "Priority."
+params.status = "Lot status."
+params.step = "Current step: heading, threading, plating, trimming, rollSort, cleaning, packing or none."
+params.sort = "Sort field (prefix - for descending)."
+params.page = { type = "integer", description = "Page number, from 1." }
+params.perPage = { type = "integer", description = "Rows per page, 1 to 200." }
+
+[[entry]]
+name = "core_studhub_lot"
+source = "core"
+path = "/studhub/lots/{lot}"
+group = "Studhub"
+answers = "One lot: part, customer, quantity, count made, current step, header, cert status, studs ahead of it at heading and trimming."
+not_for = "Many lots: use core_studhub_lots."
+notes = "Live."
+sample_from = { tool = "core_studhub_lots", field = "data[0].lot", param = "lot" }
+params.lot = "The lot number."
+
+[[entry]]
+name = "core_studhub_lot_adjustments"
+source = "core"
+path = "/studhub/lots/{lot}/adjustments"
+group = "Studhub"
+answers = "One lot's count adjustments and step history: who changed what, when."
+not_for = "The lot's current state: use core_studhub_lot."
+notes = "Live."
+sample_from = { tool = "core_studhub_lots", field = "data[0].lot", param = "lot" }
+params.lot = "The lot number."
+
+[[entry]]
+name = "core_studhub_lot_dwells"
+source = "core"
+path = "/studhub/lot-dwells"
+group = "Studhub"
+answers = "Lots that have sat without activity, with days since their last update: stuck or forgotten lots."
+not_for = "All open lots: use core_studhub_lots."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_studhub_inventory"
+source = "core"
+path = "/studhub/inventory"
+group = "Studhub"
+answers = "Stud inventory: every part with its spec and quantity on hand (from Sage)."
+not_for = "Finished sellable non-stud parts: use core_studhub_sellable_parts. Wire: use core_livewire_spools."
+notes = "Live; qtySyncedAt says when Sage quantities were last read."
+rows = "data"
+
+[[entry]]
+name = "core_studhub_sellable_parts"
+source = "core"
+path = "/studhub/sellable-parts"
+group = "Studhub"
+answers = "Sellable parts that are not standard studs, with quantity on hand."
+not_for = "Stud inventory: use core_studhub_inventory."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_studhub_parts"
+source = "core"
+path = "/studhub/parts"
+group = "Studhub"
+answers = "Look up stud parts by text (size, material, part number) or resolve one part id: the part spec and customer part numbers."
+not_for = "Quantity on hand: use core_studhub_inventory. Equipment parts: use core_equipment_parts."
+notes = "Give exactly one of q (search) or id (one part)."
+rows = "data"
+sample.q = "1/4"
+params.q = "Search text."
+params.id = "One part id."
+params.limit = { type = "integer", description = "Most results." }
+
+[[entry]]
+name = "core_studhub_customers"
+source = "core"
+path = "/studhub/customers"
+group = "Studhub"
+answers = "Find a stud customer by name, as lots name them."
+not_for = "Sage customers and their orders: use core_orders_customer."
+rows = "data"
+sample.q = "steel"
+params.q = "Customer name text."
+params.limit = { type = "integer", description = "Most results." }
+
+[[entry]]
+name = "core_studhub_coldheaded_items"
+source = "core"
+path = "/studhub/coldheaded/items"
+group = "Studhub"
+answers = "Cold-headed items: CH part numbers, matching IWT part numbers, quantity and last transaction."
+not_for = "IWT stud inventory: use core_studhub_inventory."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_studhub_coldheaded_matches"
+source = "core"
+path = "/studhub/coldheaded/matches"
+group = "Studhub"
+answers = "Which cold-headed items match one IWT part."
+not_for = "All cold-headed items: use core_studhub_coldheaded_items."
+sample_from = { tool = "core_studhub_lots", field = "data[0].partId", param = "partId" }
+params.partId = "The IWT part id."
+
+# --- Wire (livewire) --------------------------------------------------------
+
+[[entry]]
+name = "core_livewire_spools"
+source = "core"
+path = "/livewire/spools"
+group = "Wire"
+answers = "Wire spools with material, wire diameter, heat, vendor, weight, location (shed, farm, at a head) and owner. Wire on hand by material or location is worked out from these records."
+not_for = "Usage over time: use core_livewire_usage. What to order: use core_livewire_demand."
+notes = "Live. Pages of at most 200 (page, perPage); meta.total is the full count. sort = isEmpty | spoolId | materialCode | wireDia | weight | location | owner | heat | receivedAt."
+rows = "data"
+params.q = "Free text."
+params.heat = "Heat number."
+params.location = "Location, e.g. SHED."
+params.materialCode = "Material code, e.g. 1010-MS or 302."
+params.owner = "Owner."
+params.vendor = "Vendor."
+params.wireDia = "Wire diameter, e.g. 0.212."
+params.sort = "Sort field."
+params.page = { type = "integer", description = "Page number, from 1." }
+params.perPage = { type = "integer", description = "Rows per page, 1 to 200." }
+
+[[entry]]
+name = "core_livewire_spool"
+source = "core"
+path = "/livewire/spools/{id}"
+group = "Wire"
+answers = "One spool: material, diameter, heat, vendor, weight now and when received, location."
+not_for = "Many spools: use core_livewire_spools."
+notes = "Live."
+sample_from = { tool = "core_livewire_spools", field = "data[0].spoolId", param = "id" }
+params.id = "The spool id."
+
+[[entry]]
+name = "core_livewire_spool_adjustments"
+source = "core"
+path = "/livewire/spools/{id}/adjustments"
+group = "Wire"
+answers = "One spool's weight adjustments and moves: who, when, how much."
+not_for = "The spool now: use core_livewire_spool."
+notes = "Live."
+sample_from = { tool = "core_livewire_spools", field = "data[0].spoolId", param = "id" }
+params.id = "The spool id."
+
+[[entry]]
+name = "core_livewire_spool_mounts"
+source = "core"
+path = "/livewire/spool-mounts"
+group = "Wire"
+answers = "Which spool is mounted on which header right now."
+not_for = "All spools: use core_livewire_spools."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_livewire_heats"
+source = "core"
+path = "/livewire/heats"
+group = "Wire"
+answers = "Wire heats with material, diameter, spool count, total weight and cert status."
+not_for = "One heat's certs: use core_livewire_certs."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_livewire_certs"
+source = "core"
+path = "/livewire/certs"
+group = "Wire"
+answers = "The material certs on file for one heat."
+not_for = "Certs for lots: use core_livewire_cert_lots."
+sample_from = { tool = "core_livewire_heats", field = "data[0].heat", param = "heat" }
+params.heat = "The heat number."
+
+[[entry]]
+name = "core_livewire_cert"
+source = "core"
+path = "/livewire/certs/{id}"
+group = "Wire"
+answers = "One material cert: heat, chemistry and properties as recorded, status."
+not_for = "A heat's certs: use core_livewire_certs."
+sample_from = { tool = "core_livewire_heats", field = "data[0].certId", param = "id" }
+params.id = "The cert id."
+
+[[entry]]
+name = "core_livewire_cert_documents"
+source = "core"
+path = "/livewire/certs/{id}/documents"
+group = "Wire"
+answers = "The documents attached to one cert (names and dates; the bot cannot open the files)."
+not_for = "The cert's data: use core_livewire_cert."
+sample_from = { tool = "core_livewire_heats", field = "data[0].certId", param = "id" }
+params.id = "The cert id."
+
+[[entry]]
+name = "core_livewire_cert_lots"
+source = "core"
+path = "/livewire/cert-lots"
+group = "Wire"
+answers = "The cert for each of the given lots: which heat and cert a lot's wire came from, and whether it is in range."
+not_for = "Certs for a heat: use core_livewire_certs."
+sample_from = { tool = "core_studhub_lots", field = "data[0].lot", param = "lots" }
+params.lots = "Lot numbers, comma-separated."
+
+[[entry]]
+name = "core_livewire_usage"
+source = "core"
+path = "/livewire/usage"
+group = "Wire"
+answers = "Wire used over the last 30, 90, 180 and 365 days by material, grade and diameter: 'what has our 1010-MS usage looked like'."
+not_for = "What to order: use core_livewire_demand."
+notes = "meta.generatedAt is when the figures were computed."
+rows = "data"
+
+[[entry]]
+name = "core_livewire_demand"
+source = "core"
+path = "/livewire/demand"
+group = "Wire"
+answers = "Four-week wire demand against stock by material and diameter, with shortages and the lots driving it: 'what wire should we order', 'any aluminum needed'."
+not_for = "Usage history: use core_livewire_usage. Spools on hand: use core_livewire_spools."
+notes = "meta.generatedAt is when the figures were computed. A requirement with shortage true is what to order; deltaLbs is how far short."
+rows = "requirements"
+
+# --- Equipment (live) -------------------------------------------------------
+
+[[entry]]
+name = "core_equipment_stock"
+source = "core"
+path = "/equipment/stock"
+group = "Equipment"
+answers = "Finished machines, guns, weld heads and feeder bowls in stock right now, by model: 'machines in stock', 'Quick Shots ready to ship'."
+not_for = "Stock on a past day: use v2_equipment_stock_daily. Units built: use v2_equipment_activity."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_builds"
+source = "core"
+path = "/equipment/builds"
+group = "Equipment"
+answers = "Open equipment build requests right now: customer, stage, due date, lines assigned of total."
+not_for = "One build's lines: use core_equipment_build. What builds still need: use core_equipment_build_needs."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_build"
+source = "core"
+path = "/equipment/builds/{ref}"
+group = "Equipment"
+answers = "One build request: its lines, assigned serials and history."
+not_for = "All open builds: use core_equipment_builds."
+notes = "Live."
+sample_from = { tool = "core_equipment_builds", field = "data[0].ref", param = "ref" }
+params.ref = "The build reference."
+
+[[entry]]
+name = "core_equipment_build_needs"
+source = "core"
+path = "/equipment/build-needs"
+group = "Equipment"
+answers = "What open builds still need built, by model, with the parts short for them (need, on hand, short by), and what is owed to ship by type (toShip: to build, to ship, overdue, due soon)."
+not_for = "Parts below their reorder minimum: Core has no endpoint for that yet; say so and report_gap. Open builds list: use core_equipment_builds."
+notes = "Live. Shortages are parts short for open builds, not parts below a reorder minimum."
+
+[[entry]]
+name = "core_equipment_parts"
+source = "core"
+path = "/equipment/parts"
+group = "Equipment"
+answers = "Equipment parts by name or number with quantity on hand: 'what's the part number for the transformer bracket'."
+not_for = "Stud parts: use core_studhub_parts. Parts short for builds: use core_equipment_build_needs."
+notes = "Live. No reorder minimum is included."
+rows = "data"
+params.q = "Part name or number text."
+
+[[entry]]
+name = "core_equipment_repairs"
+source = "core"
+path = "/equipment/repairs"
+group = "Equipment"
+answers = "Open repair tickets right now: customer, serials, stage, received date, notes."
+not_for = "Closed or past repairs: use v2_equipment_repair_events / v2_equipment_repairs_daily."
+notes = "Live; open repairs only."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_serials"
+source = "core"
+path = "/equipment/serials"
+group = "Equipment"
+answers = "Every equipment serial number with model, status, location, owner and built date."
+not_for = "One serial's history: use core_equipment_serial. Built counts per period: use v2_equipment_activity (official)."
+notes = "Live; returns every serial (about 1,600)."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_serial"
+source = "core"
+path = "/equipment/serials/{serial}"
+group = "Equipment"
+answers = "One serial number: model, status, location, owner, who built it and when, its build, and its full history."
+not_for = "Many serials: use core_equipment_serials."
+notes = "Live."
+sample_from = { tool = "core_equipment_serials", field = "data[0].serial", param = "serial" }
+params.serial = "The serial number."
+
+# --- Orders (Sage, live) ----------------------------------------------------
+
+[[entry]]
+name = "core_orders_open"
+source = "core"
+path = "/orders/open"
+group = "Orders"
+answers = "Open Sage sales orders right now with customer, lines, quantity ordered, shipped and outstanding (no dollars)."
+not_for = "Sales dollars or booked orders in a range: use v2_sales_orders. One order: use core_orders_order."
+notes = "Live; meta.lastSyncedAt is when Sage was last read."
+rows = "data"
+
+[[entry]]
+name = "core_orders_customers"
+source = "core"
+path = "/orders/customers"
+group = "Orders"
+answers = "Sage customers with order counts, open orders, quantity on order and last order date."
+not_for = "One customer's orders: use core_orders_customer. Sales dollars by customer: use v2_sales_customers."
+notes = "Live."
+rows = "data"
+
+[[entry]]
+name = "core_orders_customer"
+source = "core"
+path = "/orders/customer"
+group = "Orders"
+answers = "One Sage customer by name: their accounts and open orders."
+not_for = "All customers: use core_orders_customers."
+sample_from = { tool = "core_orders_open", field = "data[0].customerName", param = "name" }
+restricted = ["quotes"]  # quote numbers, parts and sell totals: sales list in a DM only
+open = ["totals"]  # order counts and quantities
+params.name = "The customer name."
+
+[[entry]]
+name = "core_orders_order"
+source = "core"
+path = "/orders/order"
+group = "Orders"
+answers = "One Sage order by number: customer, PO, lines, quantity ordered, shipped and outstanding (no dollars)."
+not_for = "The order's dollars: use v2_sales_lines with orderNumber."
+sample_from = { tool = "core_orders_open", field = "data[0].orderNumber", param = "number" }
+params.number = "The order number."
+
+[[entry]]
+name = "core_orders_pallets"
+source = "core"
+path = "/orders/pallets"
+group = "Orders"
+answers = "Shipping pallets: customer, status, item count, cartons, weight, dimensions, shipment."
+not_for = "One pallet's contents: use core_orders_pallet."
+notes = "Live."
+rows = "data"
+params.status = "Pallet status."
+params.customerId = "Sage customer id."
+params.sage = "Sage reconcile filter."
+
+[[entry]]
+name = "core_orders_pallet"
+source = "core"
+path = "/orders/pallets/{id}"
+group = "Orders"
+answers = "One pallet: its items, lots and cartons, order lines and history."
+not_for = "All pallets: use core_orders_pallets."
+sample_from = { tool = "core_orders_pallets", field = "data[0].palletId", param = "id" }
+params.id = "The pallet id."
+
+# --- Quotes (sales list in a DM only; costs hidden from everyone) -----------
+
+[[entry]]
+name = "core_orders_quotes"
+source = "core"
+path = "/orders/quotes"
+group = "Sales"
+answers = "Part quotes written in Connect, with customer, lines, quantity, lead time and sell price."
+not_for = "Sage quote totals: use v2_sales_quote_totals."
+notes = "Sell prices only; costs, markups and internal rates are never shown."
+rows = "data"
+audience = "sales"
+hidden = [
+  "data[].lines[].costTotal",
+  "data[].lines[].materialCost",
+  "data[].lines[].laborCost",
+  "data[].lines[].toolingCost",
+  "data[].lines[].trimmingCost",
+  "data[].lines[].finishingCost",
+  "data[].lines[].markupPercent",
+  "data[].lines[].inputs.overrides",
+  "data[].lines[].rates",
+]
+restricted = ["data[].lines[].sellTotal", "data[].lines[].unitPrice"]
+open = ["data[].quoteId", "data[].lines[].pricedAt"]
+
+[[entry]]
+name = "core_orders_quote"
+source = "core"
+path = "/orders/quotes/{id}"
+group = "Sales"
+answers = "One Connect part quote: its lines, quantities, lead time and sell prices."
+not_for = "All quotes: use core_orders_quotes."
+notes = "Sell prices only; costs, markups and internal rates are never shown."
+audience = "sales"
+sample_from = { tool = "core_orders_quotes", field = "data[0].quoteId", param = "id" }
+hidden = [
+  "lines[].costTotal",
+  "lines[].materialCost",
+  "lines[].laborCost",
+  "lines[].toolingCost",
+  "lines[].trimmingCost",
+  "lines[].finishingCost",
+  "lines[].markupPercent",
+  "lines[].inputs.overrides",
+  "lines[].rates",
+]
+restricted = ["lines[].sellTotal", "lines[].unitPrice"]
+open = ["quoteId", "lines[].pricedAt"]
+params.id = "The quote id (quoteId)."
+
+[[entry]]
+name = "core_orders_quote_pricing"
+source = "core"
+path = "/orders/quotes/pricing"
+group = "Sales"
+answers = "What Connect would quote for a quantity of one stud part: the sell price per unit and in total."
+not_for = "Quotes already written: use core_orders_quotes."
+notes = "Sell prices only; costs, markups and internal rates are never shown. Rate overrides are not offered."
+audience = "sales"
+sample.quantity = "1000"
+sample_from = { tool = "core_studhub_lots", field = "data[0].partId", param = "part" }
+# QuotePricer's whole cost build-up is hidden; only the sell side remains.
+hidden = [
+  "pricing.costTotal",
+  "pricing.finishing",
+  "pricing.labor",
+  "pricing.marginAmount",
+  "pricing.markupPercent",
+  "pricing.material",
+  "pricing.rates",
+  "pricing.tooling",
+  "pricing.trimming",
+]
+restricted = ["pricing.sellTotal", "pricing.unitPrice"]
+open = ["pricing.unitPriceOverridden", "pricing.wpt.value"]  # a flag, and weight per thousand
+params.part = "The stud part id."
+params.quantity = { type = "integer", description = "Quantity to price.", required = true }
+params.plate = "1 to include plating."
+params.pass = "1 to include passivation."
+params.clean = "1 to include cleaning."
+params.trim = "Trim level."
+params.tariff = "1 to include tariff."

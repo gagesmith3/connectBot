@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].headId": "integer",
+ "data[].headName": "string",
+ "data[].heat": "string",
+ "data[].material": "string",
+ "data[].materialCode": "string",
+ "data[].owner": "string",
+ "data[].spoolId": "integer",
+ "data[].vendor": "string",
+ "data[].weight": "integer",
+ "data[].wireDia": "number",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

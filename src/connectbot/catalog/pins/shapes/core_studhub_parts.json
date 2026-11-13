@@ -1,0 +1,10 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].description": "string",
+ "data[].partId": "string",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

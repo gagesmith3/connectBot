@@ -1,0 +1,15 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].errorMessage": "null",
+ "data[].finishedAt": "string",
+ "data[].jobName": "string",
+ "data[].rowsWritten": "integer",
+ "data[].runId": "integer",
+ "data[].startedAt": "string",
+ "data[].status": "string",
+ "data[].tier": "string",
+ "meta": "object",
+ "meta.limit": "integer",
+ "meta.total": "integer"
+}

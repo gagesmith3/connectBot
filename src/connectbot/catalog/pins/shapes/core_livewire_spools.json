@@ -1,0 +1,22 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].heat": "string",
+ "data[].isEmpty": "boolean",
+ "data[].location": "string",
+ "data[].material": "string",
+ "data[].materialCode": "string",
+ "data[].notes": "null|string",
+ "data[].owner": "string",
+ "data[].receivedAt": "string",
+ "data[].receivedBy": "string",
+ "data[].receivedWeight": "integer",
+ "data[].spoolId": "integer",
+ "data[].vendor": "string",
+ "data[].weight": "integer",
+ "data[].wireDia": "number",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

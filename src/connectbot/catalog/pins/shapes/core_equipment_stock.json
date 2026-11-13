@@ -1,0 +1,12 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].name": "string",
+ "data[].spec": "string",
+ "data[].type": "string",
+ "data[].units": "integer",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

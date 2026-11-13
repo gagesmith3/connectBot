@@ -1,0 +1,16 @@
+{
+ "heat": "string",
+ "isEmpty": "boolean",
+ "location": "string",
+ "material": "string",
+ "materialCode": "string",
+ "notes": "string",
+ "owner": "string",
+ "receivedAt": "string",
+ "receivedBy": "string",
+ "receivedWeight": "integer",
+ "spoolId": "integer",
+ "vendor": "string",
+ "weight": "integer",
+ "wireDia": "number"
+}

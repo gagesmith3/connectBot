@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].builtDate": "string",
+ "data[].capturedAt": "string",
+ "data[].isFinal": "boolean",
+ "data[].location": "string",
+ "data[].name": "string",
+ "data[].owner": "string",
+ "data[].serial": "string",
+ "data[].snapshotDate": "string",
+ "data[].spec": "string",
+ "data[].status": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.serial": "null",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

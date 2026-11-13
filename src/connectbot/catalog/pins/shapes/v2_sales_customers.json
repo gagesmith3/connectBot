@@ -1,0 +1,19 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].customerId": "string",
+ "data[].customerName": "string",
+ "data[].lastOrderDate": "string",
+ "data[].orders": "integer",
+ "data[].sales": "number",
+ "data[].sharePct": "number",
+ "meta": "object",
+ "meta.customers": "integer",
+ "meta.from": "string",
+ "meta.limit": "integer",
+ "meta.loadedAt": "string",
+ "meta.rangeSales": "number",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

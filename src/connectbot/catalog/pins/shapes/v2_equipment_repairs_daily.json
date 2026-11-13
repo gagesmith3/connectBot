@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].capturedAt": "string",
+ "data[].customer": "string",
+ "data[].gunSerial": "string",
+ "data[].isFinal": "boolean",
+ "data[].machineSerial": "string",
+ "data[].receivedAt": "string",
+ "data[].ref": "string",
+ "data[].snapshotDate": "string",
+ "data[].stage": "string",
+ "data[].stageLabel": "string",
+ "data[].status": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.ref": "null",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

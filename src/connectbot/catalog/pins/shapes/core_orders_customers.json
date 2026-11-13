@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].accounts": "integer",
+ "data[].lastOrderDate": "string",
+ "data[].name": "string",
+ "data[].openOrders": "integer",
+ "data[].orders": "integer",
+ "data[].qtyOnOrder": "number",
+ "meta": "object",
+ "meta.lastSyncedAt": "string",
+ "meta.openCustomers": "integer",
+ "meta.openOrders": "integer",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.qtyOnOrder": "number",
+ "meta.total": "integer"
+}
