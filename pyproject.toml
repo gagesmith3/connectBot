@@ -23,11 +23,6 @@ explicit_package_bases = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 
-# The OpenRouter orchestrator is replaced by agent_loop and deleted in phase 5 Task 9.
-[[tool.mypy.overrides]]
-module = ["src.connectbot.orchestrator"]
-ignore_errors = true
-
 [tool.pytest.ini_options]
 # Root test_setup.py has network-calling test_* functions — never collect it.
 testpaths = ["tests"]

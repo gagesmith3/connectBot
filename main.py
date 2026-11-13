@@ -1,12 +1,8 @@
 """
 connectBot — Slack bot for business operations queries
 
-Connects to local FastAPI server to answer questions about:
-- Lead times and ETAs
-- Backlog status
-- Production bottlenecks
-- Heading/Trimmer metrics
-- Manufacturing request states
+Answers ops questions with Claude over two read-only data sources: the Connect
+Core API (live, :9090) and connectFastAPI /v2 (compute snapshots, :8100).
 
 Usage:
     cp .env.example .env        # fill in SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET, etc.
@@ -27,6 +23,7 @@ import uvicorn
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
+from src.connectbot.catalog import load_catalog
 from src.connectbot.config import BotSettings
 from src.connectbot.handlers import setup_handlers
 from src.connectbot.notification_bridge import create_notification_app
@@ -81,16 +78,14 @@ def _start_notification_bridge() -> threading.Thread | None:
 def main():
     """Start the bot"""
     logger.info("Starting Connect Bot...")
-    logger.info(f"FastAPI Server: {_settings.fastapi_base_url}")
-    logger.info(f"Using event mode: {'Socket Mode' if _settings.use_socket_mode else 'HTTP Server'}")
-    if _settings.llm_provider == "ollama":
-        logger.info(
-            "LLM provider: ollama (%s @ %s)",
-            _settings.ollama_model,
-            _settings.ollama_base_url,
-        )
-    else:
-        logger.info("LLM provider: openrouter (%s model(s))", len(_settings.openrouter_models))
+    logger.info("Core API: %s | FastAPI /v2: %s", _settings.core_base_url, _settings.fastapi_base_url)
+    logger.info("Using event mode: %s", "Socket Mode" if _settings.use_socket_mode else "HTTP Server")
+    logger.info(
+        "Claude model %s, effort %s, %s catalogued tools",
+        _settings.claude_model,
+        _settings.claude_effort,
+        len(load_catalog()[0]),
+    )
 
     if _settings.use_socket_mode:
         _start_notification_bridge()

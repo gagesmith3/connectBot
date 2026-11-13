@@ -1,40 +1,49 @@
-"""_trim_evidence keeps LLM prompts small: newest rows only, at most 80."""
+"""[DEV] / [DEV FULL] traces from the agent's dev_info and gated evidence."""
 
 from __future__ import annotations
 
-from src.connectbot.orchestrator import ConnectBotOrchestrator
+import json
 
-trim = ConnectBotOrchestrator._trim_evidence
+from src.connectbot.evidence import dev_lines, full_trace
+from tests.conftest import make_evidence
 
-
-def _heading_rows(days: int, per_day: int) -> list[dict[str, str]]:
-    # newest first, like the API
-    return [{"data_date": f"2026-10-{30 - d:02d}", "head": str(h)} for d in range(days) for h in range(per_day)]
-
-
-def test_small_payload_is_untouched() -> None:
-    data = {"rows": [{"a": 1}] * 80}
-    assert trim("backlog_lots", data) is data
-
-
-def test_heading_keeps_seven_newest_dates() -> None:
-    data = {"count": 100, "rows": _heading_rows(days=10, per_day=10)}
-
-    trimmed = trim("heading", data)
-
-    dates = {row["data_date"] for row in trimmed["rows"]}
-    assert dates == {f"2026-10-{30 - d:02d}" for d in range(7)}
-    assert len(trimmed["rows"]) == 70
-    assert trimmed["count"] == 100
-    assert "70 most recent of 100" in trimmed["evidence_note"]
+DEV = {
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "outcome": "worked_out",
+    "rounds": 3,
+    "seconds": 4.2,
+    "calls": [
+        {"tool": "core_equipment_stock", "params": {}, "status": 200, "rows": 12, "key": "core_equipment_stock#1"},
+        {"tool": "v2_heading", "params": {"from": "2026-10-01"}, "status": 0, "rows": 0},
+        {"tool": "v2_heading", "params": {}, "status": 200, "rows": 30, "key": "v2_heading#1", "from_code": True},
+    ],
+    "evidence_keys": ["core_equipment_stock#1", "v2_heading#1"],
+    "worked_out_rows": 30,
+    "gaps": [{"asked": "parts below minimum", "missing": "no endpoint", "would_need": "x"}],
+    "bounces": 1,
+}
 
 
-def test_heading_never_exceeds_eighty_rows() -> None:
-    trimmed = trim("heading", {"rows": _heading_rows(days=10, per_day=20)})
-    assert len(trimmed["rows"]) == 80
+def test_dev_lines_show_each_call_and_outcome() -> None:
+    text = "\n".join(dev_lines(DEV))
+    assert "claude-opus-5-5 (effort medium)" in text
+    assert "worked_out in 3 round(s), 4.2s" in text
+    assert "`core_equipment_stock` {} -> 200, 12 rows [core_equipment_stock#1]" in text
+    assert '`v2_heading` {"from": "2026-10-01"} -> 0, 0 rows' in text
+    assert "[v2_heading#1] (code)" in text
+    assert "*Evidence:* core_equipment_stock#1, v2_heading#1" in text
+    assert "parts below minimum" in text and "*Grounding bounces:* 1" in text
 
 
-def test_other_endpoints_keep_first_eighty_rows() -> None:
-    rows = [{"i": i} for i in range(200)]
-    trimmed = trim("backlog_lots", {"rows": rows})
-    assert trimmed["rows"] == rows[:80]
+def test_empty_dev_info_gives_no_lines() -> None:
+    assert dev_lines({}) == []
+
+
+def test_full_trace_carries_gated_bodies_and_truncates() -> None:
+    evidence = {"core_equipment_stock#1": make_evidence("core_equipment_stock#1", {"data": [{"units": 7}]})}
+    trace = json.loads(full_trace(DEV, evidence))
+    assert trace["evidence"]["core_equipment_stock#1"]["data"] == {"data": [{"units": 7}]}
+    big = {"k#1": make_evidence("core_equipment_stock#1", {"data": ["x" * 50] * 200})}
+    clipped = full_trace(DEV, big, limit=500)
+    assert len(clipped) <= 500 and clipped.endswith("...(truncated)")

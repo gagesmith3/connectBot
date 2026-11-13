@@ -32,34 +32,6 @@ _MAX_TEXT = 2500
 
 _MISSING = object()
 
-# Legacy: read only by the OpenRouter orchestrator, which phase 5 Task 9 deletes with it.
-JSON_SCHEMA_PROMPT = """Reply with ONE JSON object and nothing else:
-{
-  "layout": "quick" | "table" | "rundown" | "prose",
-  "headline": "one short line that answers the question, with the key number",
-  "body": "optional, ONE short sentence of context the kpis don't show",
-  "kpis": [{"source": "<tool>", "field": "<field>", "label": "Short label", "format": "qty"}],
-  "table": {"source": "<tool>", "rows": "rows", "columns": [{"field": "<row field>", "label": "Header", "format": "int"}],
-            "sort": "-<row field>", "limit": 10},
-  "sections": [{"title": "Heading", "headline": "...", "body": "...", "kpis": [...], "table": {...}}],
-  "insights": [{"id": "<computed fact id>", "text": "your phrasing of that fact"}]
-}
-Choosing a layout:
-- quick: status / single-number questions ("how's heading today?") â€” headline + 2-4 kpis.
-- table: lists, rankings, breakdowns, comparisons across rows â€” headline + table.
-- rundown: several topics at once (morning rundown) â€” one section per topic.
-- prose: explanations or anything that doesn't fit the others â€” headline + body.
-Rules:
-- "source" is the tool / endpoint name the data came from; omit it when there is only one.
-- "field" names a key in that data; use dots for nesting (e.g. "daily.sales_total").
-- Table "rows" is the key holding the row list (usually "rows"); columns name keys inside each row.
-- Never put numbers in kpis/table yourself â€” only field names. Numbers in headline/body must come from the evidence.
-- format: int (1,234), qty (1.2M), pct (value already in percent), usd, date, text.
-- Don't repeat yourself: the body must not restate a kpi, and an insight must add something the
-  headline, body and kpis don't already say. Leave body/insights out rather than repeat.
-- insights: 0-2 items, ONLY ids from "Computed facts"; skip if none are worth saying.
-- Slack mrkdwn in text fields: *single asterisks* for bold, no markdown tables or headings."""
-
 
 @dataclass(frozen=True)
 class Evidence:
@@ -221,10 +193,18 @@ def _step(current: Any, part: str) -> Any:
     return _MISSING
 
 
+_BRACKET_INDEX = re.compile(r"\[(\d+)\]")
+
+
+def _parts(path: str) -> list[str]:
+    """`data[0].units` and `data.0.units` both give ["data", "0", "units"]."""
+    return _BRACKET_INDEX.sub(r".\1", path).split(".")
+
+
 def resolve_path(data: Any, path: str) -> Any:
-    """Follow a dotted path through dicts (and list indexes like `data.0`); _MISSING if absent."""
+    """Follow a dotted path through dicts (and list indexes like `data.0` or `data[0]`); _MISSING if absent."""
     current = data
-    for part in path.split("."):
+    for part in _parts(path):
         current = _step(current, part)
         if current is _MISSING:
             return _MISSING
@@ -234,7 +214,7 @@ def resolve_path(data: Any, path: str) -> Any:
 def never_read(data: Any, path: str) -> bool:
     """True when the value at `path` sits inside a period with daysStored == 0."""
     current = data
-    for part in path.split("."):
+    for part in _parts(path):
         if isinstance(current, dict) and current.get("daysStored") == 0:
             return True
         current = _step(current, part)

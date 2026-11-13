@@ -14,12 +14,8 @@ _ENV_KEYS = [
     "CONNECTBOT_INTERNAL_API_TOKEN",
     "ENABLE_NOTIFICATION_BRIDGE",
     "SALES_ACCESS_USERS",
-    "OPENROUTER_MODELS",
-    "OPENROUTER_MODEL",
     "SLACK_NOTIFY_CHANNEL_DEFAULT",
     "SLACK_NOTIFY_CHANNEL_HEADING",
-    "USE_TOOL_ROUTER",
-    "ANSWER_SPEC_ENABLED",
     "ANTHROPIC_API_KEY",
     "CLAUDE_MODEL",
     "CLAUDE_EFFORT",
@@ -75,31 +71,9 @@ def test_sales_allowlist_is_trimmed(clean_env: pytest.MonkeyPatch) -> None:
     assert BotSettings.from_env().sales_access_users == {"U1", "U2"}
 
 
-def test_openrouter_models_list(clean_env: pytest.MonkeyPatch) -> None:
-    clean_env.setenv("OPENROUTER_MODELS", "a/one, b/two,,")
-    assert BotSettings.from_env().openrouter_models == ["a/one", "b/two"]
-
-
-def test_openrouter_single_model_fallback() -> None:
-    assert BotSettings.from_env().openrouter_models == ["openai/gpt-4o-mini"]
-
-
 def test_only_configured_notify_channels_are_kept(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("SLACK_NOTIFY_CHANNEL_HEADING", "#heading")
     assert BotSettings.from_env().slack_notification_channels == {"heading": "#heading"}
-
-
-def test_tool_router_defaults_on() -> None:
-    assert BotSettings.from_env().use_tool_router is True
-
-
-def test_answer_spec_defaults_on() -> None:
-    assert BotSettings.from_env().answer_spec_enabled is True
-
-
-def test_answer_spec_kill_switch(clean_env: pytest.MonkeyPatch) -> None:
-    clean_env.setenv("ANSWER_SPEC_ENABLED", "false")
-    assert BotSettings.from_env().answer_spec_enabled is False
 
 
 def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
@@ -134,3 +108,10 @@ def test_keys_never_appear_in_repr(clean_env: pytest.MonkeyPatch) -> None:
     text = repr(BotSettings.from_env())
     for secret in ("sk-ant-PLANTED-1", "core-PLANTED-2", "xoxb-test", "xapp-test"):
         assert secret not in text
+
+
+def test_cli_settings_do_not_need_slack(clean_env: pytest.MonkeyPatch) -> None:
+    for key in ("SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_APP_TOKEN"):
+        clean_env.delenv(key)
+    settings = BotSettings.from_env(require_slack=False)
+    assert settings.slack_bot_token == "" and settings.claude_model == "claude-opus-5-5"

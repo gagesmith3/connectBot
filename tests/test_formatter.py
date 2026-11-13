@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from src.connectbot.response_formatter import API_CATALOG, ResponseFormatter
+from src.connectbot.catalog import load_catalog
+from src.connectbot.response_formatter import ResponseFormatter
+
+ENTRIES = load_catalog()[0]
 
 
 def _texts(blocks: list) -> list[str]:
@@ -33,7 +36,8 @@ def test_single_huge_line_is_hard_cut() -> None:
     assert [len(t) for t in texts] == [2900, 2900, 200]
 
 
-def test_help_lists_every_catalog_entry() -> None:
-    help_text = _texts(ResponseFormatter.format_help())[0]
-    for name, desc in API_CATALOG:
-        assert f"*{name}* — {desc}" in help_text
+def test_help_lists_offered_groups_only() -> None:
+    open_help = "\n".join(_texts(ResponseFormatter.format_help(ENTRIES, audience_sales=False)))
+    for group in ("Heading", "Studhub", "Wire", "Equipment", "Orders"):
+        assert f"- {group}:" in open_help, group
+    assert "can't change any records" in open_help

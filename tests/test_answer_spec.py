@@ -236,3 +236,12 @@ def test_used_keys_widen_to_every_source_when_computed() -> None:
     assert used_evidence_keys(direct, evidence) == {"core_studhub_lots#2"}
     assert used_evidence_keys(worked, evidence) == set(evidence)
     assert used_evidence_keys(prose, evidence) == set(evidence)
+
+
+def test_bracket_indexes_resolve_like_dotted_ones() -> None:
+    from src.connectbot.answer_spec import never_read, resolve_path
+
+    data = {"data": [{"units": 7}], "periods": [{"daysStored": 0, "actual": 1}]}
+    assert resolve_path(data, "data[0].units") == 7
+    assert resolve_path(data, "data.0.units") == 7
+    assert never_read(data, "periods[0].actual") is True
