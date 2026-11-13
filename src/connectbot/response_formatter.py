@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from typing import Any
 
 from slack_sdk.models.blocks import Block, SectionBlock
 
@@ -72,3 +73,21 @@ class ResponseFormatter:
     @classmethod
     def format_help(cls, entries: Sequence[Entry], audience_sales: bool) -> list[Block]:
         return cls.format_chat(cls.help_text(entries, audience_sales))
+
+
+def blocks_to_text(blocks: Sequence[Any]) -> str:
+    """Slack blocks as plain text: sections, KPI fields, context lines, dividers."""
+    lines: list[str] = []
+    for block in blocks:
+        data = block.to_dict() if hasattr(block, "to_dict") else dict(block)
+        kind = data.get("type")
+        if kind == "divider":
+            lines.append("---")
+        elif kind == "section":
+            if data.get("text"):
+                lines.append(data["text"]["text"])
+            for item in data.get("fields") or []:
+                lines.append(item["text"].replace("\n", ": ", 1))
+        elif kind == "context":
+            lines.append(" ".join(e.get("text", "") for e in data.get("elements") or []))
+    return "\n".join(lines)

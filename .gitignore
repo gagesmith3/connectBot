@@ -9,3 +9,6 @@ __pycache__/
 
 # Claude Code per-user settings
 .claude/settings.local.json
+
+# Eval run reports (may hold unmasked answers with --show-money)
+evals/runs/
