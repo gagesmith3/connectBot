@@ -208,3 +208,54 @@ class FakeClaude:
         self.replies: list[Any] = list(replies or [])
         self.requests: list[dict[str, Any]] = []
         self.beta = _FakeBeta(self)
+
+
+# --- Core API + FastAPI /v2 fake --------------------------------------------
+
+
+class FakeDataServer:
+    """One mock transport for both data APIs. `routes` maps a full URL path
+    ("/api/v1/equipment/stock", "/v2/heading/summary") to a JSON body, a
+    (status, body) tuple, an Exception to raise, or a callable(request)."""
+
+    CORE_BASE = "http://core.test/api/v1"
+    V2_BASE = "http://fastapi.test"
+
+    def __init__(self, routes: dict[str, Any] | None = None):
+        self.routes: dict[str, Any] = dict(routes or {})
+        self.requests: list[httpx.Request] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        spec = self.routes.get(request.url.path)
+        if callable(spec) and not isinstance(spec, type):
+            spec = spec(request)
+        if isinstance(spec, httpx.Response):
+            return spec
+        if isinstance(spec, Exception):
+            raise spec
+        if spec is None:
+            return httpx.Response(404, json={"title": "Not Found", "status": 404})
+        if isinstance(spec, tuple):
+            status, body = spec
+            return httpx.Response(status, json=body)
+        return httpx.Response(200, json=spec)
+
+    @property
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.handler)
+
+    def core(self) -> Any:
+        from src.connectbot.core_client import CoreClient
+
+        return CoreClient(self.CORE_BASE, "core-key", timeout_seconds=1, max_retries=0, transport=self.transport)
+
+    def v2(self) -> Any:
+        from src.connectbot.v2_client import V2Client
+
+        return V2Client(self.V2_BASE, "fast-key", timeout_seconds=1, max_retries=0, transport=self.transport)
+
+
+@pytest.fixture
+def data_server() -> FakeDataServer:
+    return FakeDataServer()
