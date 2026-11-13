@@ -1,0 +1,821 @@
+{
+ "/v2/equipment/activity": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "name",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "spec",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/activity/units": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "activity",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "name",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "spec",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "serial",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/equipment/build-needs/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/builds/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "ref",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/events": {
+  "params": [
+   {
+    "in": "query",
+    "name": "serial",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/equipment/overview/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/owed/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/repair-events": {
+  "params": [
+   {
+    "in": "query",
+    "name": "repair",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "stageChangesOnly",
+    "required": false,
+    "type": "boolean"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/equipment/repairs/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "ref",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/stock/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/to-ship/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/units/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "serial",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/days": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/headers": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "header",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "order",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/headers/daily": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "header",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/summary": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/totals": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "compare",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/platform/compute/runs": {
+  "params": [
+   {
+    "in": "query",
+    "name": "jobName",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/platform/compute/schedule": {
+  "params": []
+ },
+ "/v2/sales/customers": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "search",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "category",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "equipGroup",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/equipment": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "equipGroup",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "model",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/sales/items": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "category",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "equipGroup",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "search",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "sort",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/lines": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "item",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "category",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "equipGroup",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "model",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/orders": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/quotes": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/quotes/totals": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "limit",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/sales/summary": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/sales/totals": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "compare",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ }
+}

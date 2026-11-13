@@ -1,0 +1,25 @@
+# Catalogue defaults. See catalog/__init__.py for the file layout.
+
+# Capability groups, in the order help text lists them. Every entry names one.
+[groups]
+Heading = "plan vs actual today (live, per header), any day back to 2025-01-21, weeks/months/years vs plan and vs last year, best and worst headers"
+Studhub = "lots and their steps, the heading and trim backlogs, stud inventory, sellable parts, cold-headed items"
+Wire = "spools and where they are, heats and certs, wire usage over 30-365 days, 4-week wire demand and shortages"
+Equipment = "machines and guns in stock, open builds and what they still need, repairs, serial numbers, and built/shipped/repaired history since 2025-01-24"
+Orders = "open Sage orders by customer, one order's lines, pallets and shipments"
+Sales = "units sold by model and item for everyone; sales dollars, quotes and sell prices only in a DM for people on the sales list"
+Search = "find a lot, spool, heat, serial, order, customer or part by name or number"
+Platform = "whether the data services are up and when each compute job last ran"
+
+# Paths that look like money to the coverage test but are counts or paging.
+open_everywhere = []
+
+# Key names that are never money, wherever they appear (counts, paging, weights, production rates).
+open_names = []
+
+# The coverage test makes a person classify every pinned field whose last key matches this.
+money_like_pattern = '(?i)(cost|price|sell|margin|markup|rate|amount|sales|quote|dollar|usd|value|labou?r|overhead|total)'
+
+# The gate removes any key matching this from every response, for every user, unless the
+# entry lists the path in `open`. A new cost field Core adds is caught here before review.
+hidden_name_pattern = '(?i)(cost|margin|markup|labou?r|overhead|indirect|wage|payroll)'
