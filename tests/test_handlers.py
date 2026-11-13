@@ -216,3 +216,13 @@ def test_no_openrouter_in_runtime_config() -> None:
         assert not any(gone in key for key in settings), gone
     source = (Path(__file__).resolve().parents[1] / "src" / "connectbot" / "config.py").read_text(encoding="utf-8")
     assert "OPENROUTER" not in source and "OLLAMA" not in source
+
+
+def test_build_agent_adds_the_fast_explainer_unless_switched_off() -> None:
+    from src.connectbot.handlers import build_agent
+
+    data = FakeDataServer()
+    on = build_agent(make_settings(), sdk=FakeClaude(), core=data.core(), v2=data.v2())
+    off = build_agent(make_settings(fast_model=""), sdk=FakeClaude(), core=data.core(), v2=data.v2())
+    assert on._fast is not None and on._fast.model == "claude-haiku-5-5" and on._fast.thinking is False
+    assert off._fast is None

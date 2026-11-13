@@ -24,12 +24,17 @@ answers worst, because the row that matters may be past the cut. The fix is upst
 a filter parameter or a summary endpoint, then say so in the entry's `notes`. Find
 candidates by sorting `questions.jsonl` on `input_tokens`. (2026-11-13)
 
-## 3. Answer time is mostly the explain step
-Measured 2026-11-13 on live questions: plan 1 to 2 s (Haiku), fetch about 0.1 s,
-explain 3 to 7 s (Sonnet), 4 to 11 s in all. Haiku as the explainer would be quicker
-and cheaper but is untested for answer quality; the owner chose to stay on Sonnet.
-To revisit, run the eval set both ways (`CLAUDE_MODEL=claude-haiku-5-5` for the second
-run) and compare the reports row by row.
+## 3. The simple / full split has only been spot-checked
+The planner (Haiku) marks each question `simple` or `full`; Haiku explains the simple
+ones (3 to 4 s, about 0.1 cents), Sonnet the rest (7 to 8 s, about 2 cents). Measured
+2026-11-13 on 6 live questions only. Two things to watch in `logs\questions.jsonl`
+(`explainer`, `outcome`, `gaps`) and in `[DEV]` traces:
+- a question marked `simple` that Haiku answers badly (misses a row in a list, reports a
+  gap that Sonnet would not). Fix by tightening the `depth` rule in `prompt._PLANNER`.
+- a Haiku answer whose wording disagrees with a label the bot adds (seen once: "the
+  day's run finished" above the bot's "today is still running" footer).
+To compare, run the eval set with `FAST_MODEL=` (blank, all Sonnet) and with the default,
+and read the reports row by row.
 
 ## 4. Nothing runs the catalogue drift check on a schedule
 A Core or `/v2` change (a route, a parameter, a response field) reaches the bot only

@@ -81,8 +81,9 @@ def main():
     logger.info("Core API: %s | FastAPI /v2: %s", _settings.core_base_url, _settings.fastapi_base_url)
     logger.info("Using event mode: %s", "Socket Mode" if _settings.use_socket_mode else "HTTP Server")
     logger.info(
-        "Planner %s, explainer %s (effort %s), %s catalogued tools",
+        "Planner %s, explainer %s for simple questions and %s for the rest (effort %s), %s catalogued tools",
         _settings.planner_model,
+        _settings.fast_model or "(off)",
         _settings.claude_model,
         _settings.claude_effort,
         len(load_catalog()[0]),

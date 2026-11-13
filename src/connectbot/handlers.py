@@ -62,6 +62,11 @@ def build_agent(
             sdk, model=settings.planner_model, effort="low", thinking=False, max_tokens=PLANNER_MAX_TOKENS
         ),
         claude=ClaudeClient(sdk, model=settings.claude_model, effort=settings.claude_effort),
+        fast=(
+            ClaudeClient(sdk, model=settings.fast_model, effort=settings.claude_effort, thinking=False)
+            if settings.fast_model
+            else None
+        ),
         core=core,
         v2=v2,
         entries=entries if entries is not None else load_catalog()[0],

@@ -1,11 +1,13 @@
 """
-Two calls per question (plan revision R1).
+Two calls per question (plan revisions R1 and R2).
 
 1. Plan: Haiku reads a one-line index of the tools offered to this audience and
-   returns the calls to make as JSON.
+   returns the calls to make as JSON, and marks the question simple or full.
 2. Fetch: code runs those calls in parallel through the GET-only clients and the
    money gate. Each result becomes an Evidence item with a key.
-3. Explain: Sonnet gets the question and every gated result and calls
+3. Explain: the fast model (Haiku) answers a simple question; the careful model
+   (Sonnet) answers a full one and takes over any second round. The explainer
+   gets the question and every gated result and calls
    submit_answer. It may say what data is still missing (fetch_more, once: the
    planner picks those calls too) or record a gap (report_gap). It never sees
    the tool list. The renderer fills KPI and table values from the evidence,
@@ -109,6 +111,8 @@ class _Turn:
     rounds: int = 0
     fetched_more: bool = False
     fetched: dict[str, str] = field(default_factory=dict)
+    depth: str = "full"
+    explainer: str = ""
     timings: dict[str, float] = field(default_factory=lambda: {"plan": 0.0, "fetch": 0.0, "explain": 0.0})
 
     def next_key(self, name: str) -> str:
@@ -133,9 +137,12 @@ class Agent:
         settings: BotSettings,
         question_log: QuestionLog,
         clock: Callable[[], datetime] = datetime.now,
+        *,
+        fast: ClaudeClient | None = None,
     ) -> None:
         self._planner = planner
         self._claude = claude
+        self._fast = fast
         self._core = core
         self._v2 = v2
         self._entries = {e.name: e for e in entries}
@@ -175,6 +182,7 @@ class Agent:
             seconds=time.monotonic() - turn.started,
             spend=turn.spend.as_dict(),
             timings=turn.timings,
+            explainer=turn.explainer or self._claude.model,
         )
         logger.info(
             "Answered (%s) in %.1fs, %s Claude calls, ~$%.4f",
@@ -189,7 +197,7 @@ class Agent:
 
     def _run(self, turn: _Turn, history: Sequence[tuple[str, str]]) -> AgentResult:
         context = turn.context = user_turn(turn.question, turn.audience, self._clock(), history)
-        planned = self._plan(turn, context)
+        planned, turn.depth = self._plan(turn, context)
         notes = self._fetch(turn, planned)
         data = "\n\n".join(notes) if notes else NO_DATA_FETCHED
         messages: list[Any] = [
@@ -207,10 +215,12 @@ class Agent:
             if time.monotonic() - turn.started > self._settings.claude_deadline_seconds:
                 raise _Stop(TOO_LONG)
             turn.rounds += 1
+            explainer = self._explainer(turn)
+            turn.explainer = explainer.model
             began = time.monotonic()
-            response = self._claude.create(system=system, tools=tools, messages=messages)
+            response = explainer.create(system=system, tools=tools, messages=messages)
             turn.timings["explain"] += time.monotonic() - began
-            turn.spend.add(self._claude.model, getattr(response, "usage", None))
+            turn.spend.add(explainer.model, getattr(response, "usage", None))
             messages.append({"role": "assistant", "content": response.content})
 
             if response.stop_reason == "refusal":
@@ -245,7 +255,17 @@ class Agent:
                 return final
             messages.append({"role": "user", "content": results})
 
-    def _plan(self, turn: _Turn, context: str) -> list[Any]:
+    def _explainer(self, turn: _Turn) -> ClaudeClient:
+        """The fast model answers a question the planner marked simple, and only its first
+        round: a bounced number, an extra fetch or a bad answer goes to the careful model.
+        The fast model runs without thinking, so the conversation it hands over has no
+        thinking blocks tied to another model."""
+        if self._fast is not None and turn.depth == "simple" and turn.rounds == 1:
+            return self._fast
+        return self._claude
+
+    def _plan(self, turn: _Turn, context: str) -> tuple[list[Any], str]:
+        """The calls to make, and "simple" or "full" (anything unreadable is "full")."""
         began = time.monotonic()
         response = self._planner.create(
             system=self._plan_system[turn.audience.sales],
@@ -255,21 +275,24 @@ class Agent:
         turn.timings["plan"] += time.monotonic() - began
         turn.spend.add(self._planner.model, getattr(response, "usage", None))
         if response.stop_reason == "refusal":
-            return []
+            return [], "full"
         text = "".join(b.text for b in response.content if b.type == "text")
         try:
-            calls = json.loads(text).get("calls")
+            reply = json.loads(text)
+            calls = reply.get("calls")
         except (ValueError, AttributeError):
             logger.warning("Planner reply was not JSON; answering without data")
-            return []
-        return list(calls)[:MAX_CALLS] if isinstance(calls, list) else []
+            return [], "full"
+        depth = "simple" if reply.get("depth") == "simple" else "full"
+        return (list(calls)[:MAX_CALLS] if isinstance(calls, list) else []), depth
 
     def _fetch_more(self, turn: _Turn, block: Any) -> dict[str, Any]:
         if turn.fetched_more:
             return _tool_result(block.id, NO_MORE, error=True)
         turn.fetched_more = True
         need = str(dict(block.input or {}).get("need", "")).strip()
-        notes = self._fetch(turn, self._plan(turn, more_turn(turn.context, turn.calls, need)))
+        planned, _ = self._plan(turn, more_turn(turn.context, turn.calls, need))
+        notes = self._fetch(turn, planned)
         return _tool_result(block.id, "\n\n".join(notes) if notes else NO_DATA_FETCHED)
 
     # --- fetching -------------------------------------------------------------
@@ -393,8 +416,9 @@ class Agent:
 
     def _dev(self, turn: _Turn, outcome: Outcome) -> dict[str, Any]:
         return {
-            "model": self._claude.model,
+            "model": turn.explainer or self._claude.model,
             "planner": self._planner.model,
+            "depth": turn.depth,
             "effort": self._claude.effort,
             "outcome": outcome,
             "rounds": turn.rounds,

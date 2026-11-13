@@ -40,6 +40,7 @@ class BotSettings:
         claude_max_rounds: int = 4,
         claude_deadline_seconds: float = 60.0,
         planner_model: str = "claude-haiku-5-5",
+        fast_model: str = "claude-haiku-5-5",
         core_base_url: str = "http://127.0.0.1:9090/api/v1",
         core_api_key: str = "",
         data_timeout_seconds: float = 15.0,
@@ -73,6 +74,7 @@ class BotSettings:
         self.claude_max_rounds = claude_max_rounds
         self.claude_deadline_seconds = claude_deadline_seconds
         self.planner_model = planner_model
+        self.fast_model = fast_model
         self.core_base_url = core_base_url.rstrip("/")
         self.core_api_key = core_api_key
         self.data_timeout_seconds = data_timeout_seconds
@@ -156,6 +158,8 @@ class BotSettings:
         claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "4"))
         claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "60"))
         planner_model = os.getenv("PLANNER_MODEL", "claude-haiku-5-5").strip() or "claude-haiku-5-5"
+        # Blank turns the fast explainer off: every answer then comes from CLAUDE_MODEL.
+        fast_model = os.getenv("FAST_MODEL", "claude-haiku-5-5").strip()
         core_base_url = os.getenv("CORE_BASE_URL", "http://127.0.0.1:9090/api/v1").strip()
         core_api_key = os.getenv("CORE_API_KEY", "").strip()
         data_timeout_seconds = float(os.getenv("DATA_TIMEOUT_SECONDS", "15"))
@@ -191,6 +195,7 @@ class BotSettings:
             claude_max_rounds=claude_max_rounds,
             claude_deadline_seconds=claude_deadline_seconds,
             planner_model=planner_model,
+            fast_model=fast_model,
             core_base_url=core_base_url,
             core_api_key=core_api_key,
             data_timeout_seconds=data_timeout_seconds,

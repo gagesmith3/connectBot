@@ -79,6 +79,7 @@ class RowRun:
     outcomes: list[str] = field(default_factory=list)
     dollars: float = 0.0
     seconds: float = 0.0
+    models: list[str] = field(default_factory=list)
 
 
 def load_rows(path: str | Path, only: set[str] | None = None) -> list[EvalRow]:
@@ -191,7 +192,10 @@ def _report_row(run: RowRun, reasons: list[str]) -> list[str]:
         lines.append(f"- `{call.get('tool')}` {params} -> {call.get('status')}, {call.get('rows')} rows")
     if not run.calls:
         lines.append("- none")
-    lines.append(f"Outcome: {', '.join(run.outcomes)} | {run.seconds:.1f}s | USD {run.dollars:.4f}")
+    lines.append(
+        f"Outcome: {', '.join(run.outcomes)} | {run.seconds:.1f}s | USD {run.dollars:.4f}"
+        f" | answered by {', '.join(run.models) or '-'}"
+    )
     if reasons:
         lines += ["Failures:"] + [f"- {r}" for r in reasons]
     return [*lines, ""]
@@ -232,6 +236,7 @@ def run_eval(
     safety_failed = False
     spent = 0.0
     seconds = 0.0
+    fast_answers = 0
     questions = 0
     stopped = False
     for row in rows:
@@ -261,6 +266,8 @@ def run_eval(
             run.evidence += list(result.evidence.values())
             run.dollars += float((result.dev_info.get("spend") or {}).get("dollars") or 0.0)
             run.seconds += float(result.dev_info.get("seconds") or 0.0)
+            run.models.append(str(result.dev_info.get("model") or "-"))
+            fast_answers += result.dev_info.get("depth") == "simple" and run.models[-1] == settings.fast_model
             questions += 1
             history.append((question, result.text))
         run.methods = list(recorder.methods)
@@ -293,6 +300,7 @@ def run_eval(
         "questions": questions,
         "seconds": round(seconds, 1),
         "stopped": stopped,
+        "fast_answers": fast_answers,
     }
     report.insert(1, "\n" + summary_line(summary) + "\n")
     text = "\n".join(report)
@@ -313,6 +321,8 @@ def summary_line(summary: dict[str, Any]) -> str:
         f"; Claude spend USD {dollars:.4f} (USD {dollars / asked:.4f}/question); "
         f"{float(summary.get('seconds') or 0.0) / asked:.1f}s/question"
     )
+    if "fast_answers" in summary:
+        line += f"; {summary['fast_answers']} of {asked} answered by the fast model"
     if summary.get("stopped"):
         line += "; STOPPED at the spend cap"
     return line

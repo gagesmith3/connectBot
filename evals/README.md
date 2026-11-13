@@ -8,14 +8,15 @@ venv\Scripts\python.exe -m src.connectbot.ask --eval evals/questions.jsonl --out
 venv\Scripts\python.exe -m src.connectbot.ask --eval evals/questions.jsonl --out evals/runs/<stamp>.md --only money-quote-open-dm,label-no-quota --max-dollars 0.25
 ```
 
-A run costs real money: about 2 cents a question when measured on 2026-11-13, so
-about $3 for the whole set. `--max-dollars` (default 1.00) stops the run before the
+A run costs real money: about 2 cents for a question Sonnet answers and 0.1 cents for
+one Haiku answers (measured 2026-11-13), so $1 to $2 for the whole set. `--max-dollars` (default 1.00) stops the run before the
 next row once the estimated spend reaches it, and the report says where it stopped.
 Run a few rows with `--only` before a full run.
 
 Reports go to `evals/runs/`, which git ignores, with a `.questions.jsonl` beside each
 (tokens, estimated dollars and seconds per question, split into plan / fetch / explain).
-The summary line and each row give the Claude spend as `USD 0.0123`. Sales dollar
+The summary line and each row give the Claude spend as `USD 0.0123`, and each row
+names the model that answered. Sales dollar
 amounts are masked unless you pass `--show-money`.
 
 ## Row fields

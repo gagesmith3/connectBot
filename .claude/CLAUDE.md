@@ -32,7 +32,8 @@ Tracking files in this folder:
 - Git: local repo on `main`, no remote.
 
 Settings that shape answers: `PLANNER_MODEL` (default `claude-haiku-5-5`),
-`CLAUDE_MODEL` (the explainer, default `claude-sonnet-5-5`), `CLAUDE_EFFORT` (`low`),
+`FAST_MODEL` (explains simple questions, default `claude-haiku-5-5`; blank turns it off),
+`CLAUDE_MODEL` (explains the rest, default `claude-sonnet-5-5`), `CLAUDE_EFFORT` (`low`),
 `CLAUDE_MAX_ROUNDS` (4), `CLAUDE_DEADLINE_SECONDS` (60), `AGENT_HISTORY_WINDOW` (6),
 `SALES_ACCESS_USERS` (comma list of Slack user ids; empty means nobody sees money).
 
@@ -46,13 +47,18 @@ without Claude. Everything else goes to `Agent.answer(question, audience, histor
 
 1. **Plan: one Haiku call.** Its system prompt is a one-line index of the tools
    offered to this audience (`catalog.tool_index`). It returns structured JSON:
-   up to 6 calls, each a tool name and string parameters. Thinking is off.
+   up to 6 calls, each a tool name and string parameters, plus `depth`: `simple`
+   (one figure, status or short list from a single call, or no data needed) or
+   `full` (everything else, and whenever unsure). Thinking is off.
 2. **Fetch: code, no model.** Each call is checked (offered to this audience,
    known parameters, catalogue types), then all run in parallel through the
    GET-only clients. Every response passes the **money gate** before anything
    else sees it and becomes an evidence item with a key (`core_equipment_stock#1`).
    A failed call becomes an error note, not a crash.
-3. **Explain: one Sonnet call.** It gets the date, the asker's access, earlier
+3. **Explain: one call, Haiku or Sonnet.** Haiku (`FAST_MODEL`, thinking off)
+   answers a question the planner marked `simple`; Sonnet answers a `full` one
+   and takes over any second round (a bounced number, an extra fetch, a bad
+   answer). The explainer gets the date, the asker's access, earlier
    exchanges, the question and every gated result (each cut to 15,000 characters),
    and answers by calling `submit_answer` with an answer spec. It never sees the
    tool list. It may call `fetch_more` once, saying in words what is missing (the
@@ -69,7 +75,8 @@ Limits: 4 explainer rounds, 60 seconds, one extra fetch, one grounding bounce.
 Follow-ups work from `history.py`: the last 6 exchanges per channel, thread and
 user, kept in memory and replayed as text.
 
-`[DEV]` adds the models, outcome, time per step, each data call, and the Claude
+`[DEV]` adds the model that answered, how the planner marked the question, the
+outcome, time per step, each data call, and the Claude
 tokens and estimated dollars. `[DEV FULL]` also posts the gated evidence.
 
 ### Module map (`src/connectbot/`)
@@ -77,7 +84,7 @@ tokens and estimated dollars. `[DEV FULL]` also posts the gated evidence.
 | Module | Owns |
 |---|---|
 | `handlers.py` | Slack events, loading animation, help, `[DEV]` traces, `build_agent` |
-| `agent_loop.py` | plan → fetch → explain; parameter checks; limits; `AgentResult` |
+| `agent_loop.py` | plan → fetch → explain; which model explains; parameter checks; limits; `AgentResult` |
 | `prompt.py` | planner and explainer system prompts, the per-question user turn, the `fetch_more` and `report_gap` tools |
 | `claude_client.py` | the one place that calls Claude; request shape per model; error mapping |
 | `usage.py` | token prices and the per-question spend estimate |

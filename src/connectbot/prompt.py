@@ -2,7 +2,8 @@
 Prompts for the two calls per question.
 
 The planner (Haiku) sees a one-line index of the tools offered to this audience
-and returns the calls to make as JSON. The explainer (Sonnet) sees only the
+and returns the calls to make as JSON, plus whether the question is simple or
+full. The explainer (Haiku for a simple question, Sonnet otherwise) sees only the
 rules and a user message holding the date, the asker's access, earlier
 exchanges, the question and every gated result; it never sees the tool list.
 When it needs more data it says what is missing in words (fetch_more) and the
@@ -43,8 +44,9 @@ REPORT_GAP_TOOL: dict[str, Any] = {
 
 
 def calls_schema(entries: Sequence[Entry], audience_sales: bool) -> dict[str, Any]:
-    """{"calls": [{"tool": <offered name>, "params": [{"name", "value"}]}]}; values are strings
-    and the bot converts them to each parameter's catalogue type."""
+    """{"calls": [{"tool": <offered name>, "params": [{"name", "value"}]}], "depth": "simple" | "full"};
+    values are strings and the bot converts them to each parameter's catalogue type. "depth" picks
+    the explainer: the fast model for a simple question, the careful one otherwise."""
     names = [e.name for e in _offered(entries, audience_sales)]
     return {
         "type": "object",
@@ -68,9 +70,10 @@ def calls_schema(entries: Sequence[Entry], audience_sales: bool) -> dict[str, An
                     "required": ["tool", "params"],
                     "additionalProperties": False,
                 },
-            }
+            },
+            "depth": {"type": "string", "enum": ["simple", "full"]},
         },
-        "required": ["calls"],
+        "required": ["calls", "depth"],
         "additionalProperties": False,
     }
 
@@ -103,7 +106,8 @@ _FACTS = """Facts to keep straight:
 _PLANNER = f"""You choose which read-only API calls answer a question for ConnectBot, the operations assistant for IWT (International Welding Technologies). Return JSON only.
 
 - Pick the fewest calls that answer the question, at most {MAX_CALLS}. Fetch everything needed in this one step (for a comparison, fetch both sides).
-- Return {{"calls": []}} when no data is needed: greetings, help, questions outside IWT operations, or requests to change records.
+- Return "calls": [] when no data is needed: greetings, help, questions outside IWT operations, or requests to change records.
+- Also return "depth", which decides who writes the answer. "simple": the answer is one figure, one status or one short list read straight from a single call, or no data is needed. "full": everything else (a comparison, a trend, a rundown, several calls, a "why", a long list to search through), and whenever you are unsure.
 - Parameter values are strings. Dates are YYYY-MM-DD; work them out from today's date in the message. Use only parameters listed for the tool.
 - Earlier exchanges are context for follow-ups ("and yesterday?", "break that down").
 - When the message ends with "Already fetched" and "Still missing", return only the extra calls for what is missing.

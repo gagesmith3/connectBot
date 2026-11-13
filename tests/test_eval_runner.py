@@ -14,7 +14,7 @@ from src.connectbot import agent_loop
 from src.connectbot.answer_spec import Evidence
 from src.connectbot.ask import EvalRow, RowRun, check_row, load_rows, run_eval
 from src.connectbot.catalog import load_catalog
-from src.connectbot.eval_runner import leaked_paths
+from src.connectbot.eval_runner import leaked_paths, summary_line
 from src.connectbot.gate import Audience
 from tests.conftest import FakeClaude, FakeDataServer, make_message, make_settings
 
@@ -208,3 +208,12 @@ def test_a_crashing_row_fails_and_the_run_continues_with_partial_reports(tmp_pat
     assert "## fine — PASS" in report
     assert summary["exit"] == 1
     assert len(partials) == 2 and "## boom" in partials[0] and "## fine" not in partials[0]
+
+
+def test_report_names_the_model_that_answered_each_question(tmp_path: Path) -> None:
+    simple = make_message([{"type": "text", "text": json.dumps({"calls": [], "depth": "simple"})}])
+    rows = [_row(id="a"), _row(id="b")]
+    report, summary = _run_rows(rows, [simple, _submit("one"), _plan(), _submit("two")], {}, log=tmp_path / "m.jsonl")
+    assert "| answered by claude-haiku-5-5" in report and "| answered by claude-sonnet-5-5" in report
+    assert summary["fast_answers"] == 1
+    assert "1 of 2 answered by the fast model" in summary_line(summary)

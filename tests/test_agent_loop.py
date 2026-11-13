@@ -56,13 +56,14 @@ def msg(*blocks: dict[str, Any], stop: str = "tool_use") -> Any:
 
 
 class Harness:
-    def __init__(self, tmp_path: Path, replies: list[Any], **settings: Any) -> None:
+    def __init__(self, tmp_path: Path, replies: list[Any], fast: bool = False, **settings: Any) -> None:
         self.claude = FakeClaude(replies)
         self.data = FakeDataServer()
         self.log_path = tmp_path / "questions.jsonl"
         self.agent = Agent(
             planner=ClaudeClient(self.claude, model="claude-haiku-5-5", effort="low", thinking=False, max_tokens=2000),
             claude=ClaudeClient(self.claude, model="claude-sonnet-5-5", effort="low"),
+            fast=ClaudeClient(self.claude, model="claude-haiku-5-5", effort="low", thinking=False) if fast else None,
             core=self.data.core(),
             v2=self.data.v2(),
             entries=ENTRIES,
@@ -316,3 +317,68 @@ def test_dev_info_and_log_split_the_time_by_step(tmp_path: Path) -> None:
     assert all(seconds >= 0 for seconds in result.dev_info["timings"].values())
     line = h.log_lines()[0]
     assert {"plan_s", "fetch_s", "explain_s"} <= set(line)
+
+
+# --- the fast explainer (plan revision R2) --------------------------------------
+
+
+def plan_as(depth: str, *calls: tuple[str, dict[str, Any]]) -> Any:
+    return make_message([{"type": "text", "text": json.dumps({**_calls(*calls), "depth": depth})}], usage=USAGE)
+
+
+def test_a_simple_question_is_explained_by_the_fast_model(tmp_path: Path) -> None:
+    answer = msg(submit(layout="quick", headline="In stock", kpis=[KPI]))
+    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), answer], fast=True)
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("machines in stock?")
+
+    explainer = h.claude.requests[1]
+    assert explainer["model"] == "claude-haiku-5-5" and explainer["thinking"] == {"type": "disabled"}
+    assert "fallbacks" not in explainer and "betas" not in explainer
+    assert {t["name"] for t in explainer["tools"]} == {"submit_answer", "report_gap", "fetch_more"}
+    assert "*Quick Shots*\\n3" in _text(result)
+    assert result.dev_info["model"] == "claude-haiku-5-5" and result.dev_info["depth"] == "simple"
+    assert result.dev_info["spend"]["dollars"] == pytest.approx(0.0003)
+    assert h.log_lines()[0]["explainer"] == "claude-haiku-5-5"
+
+
+@pytest.mark.parametrize("depth", ["full", "nonsense", None])
+def test_anything_not_marked_simple_goes_to_the_careful_model(tmp_path: Path, depth: str | None) -> None:
+    calls = ("core_equipment_stock", {})
+    first = plan(calls) if depth is None else plan_as(depth, calls)
+    h = Harness(tmp_path, [first, msg(submit())], fast=True)
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("compare stock with last month")
+
+    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
+    assert h.claude.requests[1]["thinking"]["type"] == "adaptive"
+    assert result.dev_info["model"] == "claude-sonnet-5-5" and result.dev_info["depth"] == "full"
+    assert h.log_lines()[0]["explainer"] == "claude-sonnet-5-5"
+
+
+def test_a_second_round_after_the_fast_model_goes_to_the_careful_model(tmp_path: Path) -> None:
+    invented = msg(submit("toolu_1", headline="You are on track for the quota of $39,800"))
+    good = msg(submit("toolu_2", layout="quick", headline="In stock", kpis=[KPI]))
+    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), invented, good], fast=True)
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("machines in stock?")
+
+    assert [r["model"] for r in h.claude.requests] == ["claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert h.claude.requests[2]["thinking"]["type"] == "adaptive"
+    assert result.dev_info["model"] == "claude-sonnet-5-5" and result.dev_info["bounces"] == 1
+    assert result.dev_info["spend"]["dollars"] == pytest.approx(0.00015 + 0.00015 + 0.003)
+    assert UNGROUNDED not in result.text
+
+
+def test_an_unreadable_plan_goes_to_the_careful_model(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [text_message("not json"), msg(submit())], fast=True)
+    h.ask("machines in stock?")
+    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
+
+
+def test_without_a_fast_model_a_simple_question_uses_the_careful_model(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), msg(submit())])
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("machines in stock?")
+    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
+    assert result.dev_info["model"] == "claude-sonnet-5-5"

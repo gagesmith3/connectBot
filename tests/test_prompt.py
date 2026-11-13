@@ -9,6 +9,7 @@ from src.connectbot.gate import for_user
 from src.connectbot.prompt import (
     FETCH_MORE_TOOL,
     REPORT_GAP_TOOL,
+    calls_schema,
     more_turn,
     planner_system,
     system_prompt,
@@ -74,3 +75,11 @@ def test_report_gap_tool_shape() -> None:
     schema = REPORT_GAP_TOOL["input_schema"]
     assert REPORT_GAP_TOOL["name"] == "report_gap"
     assert set(schema["required"]) == {"asked", "missing", "would_need"}
+
+
+def test_planner_marks_each_question_simple_or_full() -> None:
+    schema = calls_schema(ENTRIES, False)
+    assert schema["properties"]["depth"]["enum"] == ["simple", "full"]
+    assert set(schema["required"]) == {"calls", "depth"}
+    text = planner_system(ENTRIES, False)[0]["text"]
+    assert '"depth"' in text and '"simple"' in text and '"full"' in text

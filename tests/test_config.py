@@ -21,6 +21,7 @@ _ENV_KEYS = [
     "CLAUDE_EFFORT",
     "CLAUDE_MAX_ROUNDS",
     "PLANNER_MODEL",
+    "FAST_MODEL",
     "CLAUDE_DEADLINE_SECONDS",
     "CORE_BASE_URL",
     "CORE_API_KEY",
@@ -115,3 +116,9 @@ def test_cli_settings_do_not_need_slack(clean_env: pytest.MonkeyPatch) -> None:
         clean_env.delenv(key)
     settings = BotSettings.from_env(require_slack=False)
     assert settings.slack_bot_token == "" and settings.claude_model == "claude-sonnet-5-5"
+
+
+def test_fast_model_defaults_to_haiku_and_blank_turns_it_off(clean_env: pytest.MonkeyPatch) -> None:
+    assert BotSettings.from_env().fast_model == "claude-haiku-5-5"
+    clean_env.setenv("FAST_MODEL", "")
+    assert BotSettings.from_env().fast_model == ""
