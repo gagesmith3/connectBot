@@ -1,6 +1,6 @@
 ---
 name: connectbot
-description: Use when adding, modifying, or debugging connectBot (e:\connectBot), the Slack bot that answers ops questions from connectFastAPI. Covers wiring a new FastAPI endpoint into the bot, routing/keyword rules, the tool router, sales gating, retired topics, the Slack notification bridge, and logging progress. Triggers on "connectbot", "slack bot", "bot doesn't understand", "teach the bot", "add to the bot", "tool router", "notification bridge", "woocommerce webhook".
+description: Use when adding, modifying, or debugging connectBot (e:\connectBot), the Slack bot where Claude picks read endpoints on the Connect Core API and connectFastAPI /v2 and explains the results. Covers adding an endpoint to the catalogue, the money gate, pins and the drift check, a wrong or slow or costly answer, the eval set, the Slack notification bridge, and logging progress. Triggers on "connectbot", "slack bot", "bot doesn't understand", "teach the bot", "add to the bot", "catalogue entry", "catalog_drift", "money gate", "bot cost", "notification bridge", "woocommerce webhook".
 ---
 
 # Working with connectBot
@@ -9,53 +9,58 @@ description: Use when adding, modifying, or debugging connectBot (e:\connectBot)
 you finish, log the change in `.claude/PROGRESS.md` and remove anything it
 resolved from `.claude/IMPROVEMENTS.md`.
 
-If the data doesn't exist in connectFastAPI yet, stop. That work belongs
-upstream (`/compute-api` skill in htdocs). The bot never estimates numbers.
+If neither API returns the figure, stop. That work belongs upstream: a Core
+endpoint (`/core-api` in `e:\laragon\www`) for live state, or a `/v2` endpoint
+(`/compute-v2-slice`, `/fastapi-endpoint`) for history. The bot never estimates
+and never does the arithmetic itself.
 
-## Wire a new FastAPI endpoint into the bot
+## Add an endpoint to the catalogue
 
-Pick one snake_case **endpoint name** (e.g. `equipment_serial`) and use it
-in every step below. All the steps key on that one name.
+The endpoint must already exist and be a GET. Tool names are `core_<context>_<thing>`
+or `v2_<context>_<thing>`.
 
-- [ ] **First, write the failing tests** (TDD): routing rows in
-      `tests/test_keyword_routing.py` (the new phrasings *and* a nearby phrasing that
-      must not match), plus a flow test in `tests/test_orchestrator_flow.py` using
-      `fake_api.routes["/v1/metrics/..."] = {...}`.
-- [ ] `api_client.py`: `get_<thing>()` calling `self._request_json("/v1/metrics/...", params=...)`;
-      drop `None` **and blank** params (`if value:`). gpt-6-luna sends `""` for every
-      optional argument, and a blank filter like `stud_size=` matches zero rows.
-      **GET only.** `test_api_client_readonly.py` picks up every `get_*` automatically
-      (see CLAUDE.md "Data sources").
-- [ ] `orchestrator.py` `_call_api`: `if endpoint == "<name>": return self.fastapi_client.get_<thing>(...)`.
-- [ ] `tool_router.py` `TOOL_DEFS`: add a tool with that name. The description should
-      say when to use it **and when not to** (point to the neighbouring tool).
-      Use enums for closed value sets.
-- [ ] `keyword_router.py` `resolve_keyword_intent`: add a deterministic rule only
-      if the phrasing is unambiguous. Mind the order: equipment rules come before sales, and
-      retired topics come before backlog/heading. Return `None` for drill-down phrasing so
-      the tool router picks the parameters.
-- [ ] `keyword_router.py` `_BUSINESS_KEYWORDS` / `_TOPIC_GROUPS` if the new domain's nouns aren't covered.
-- [ ] `evidence.py` `trim_evidence` if responses can be large (>80 rows, or rows need a non-default order).
-- [ ] `evidence.py`: add the path to `build_request_preview` and a branch to `build_evidence_lines` (for `[DEV]`).
-- [ ] Dollar figures? Add to `_SALES_ENDPOINTS` (orchestrator.py) so the per-user gate applies.
-- [ ] Natural comparison (vs plan, vs prior period, share of total, below minimum)? Add a
-      fact function to `insights._FACTS`, plus a `comparison_intent` branch if it needs a
-      second fetch. Tests go in `tests/test_insights.py`.
-- [ ] `response_formatter.py` `API_CATALOG`: one line. Help, "what can you do", and every
-      "try asking about…" reply are built from it.
-- [ ] If it replaces a retired domain, remove that entry from `keyword_router._RETIRED_TOPICS`.
+- [ ] **Entry.** Add an `[[entry]]` to `src/connectbot/catalog/core.toml` or `v2.toml`:
+      `name`, `source`, `path`, `group` (one from `defaults.toml [groups]`), `answers`
+      (what a person would ask), `not_for` (name the neighbouring tool), optional `notes`
+      (freshness, record start dates, caveats), `rows` (the key holding the row list),
+      and `params.<name> = "description"`. Core parameters must be ones Core lists as
+      allowed; `/v2` parameter types come from the openapi pin. A path parameter needs
+      `sample.<name>` or `sample_from` so the drift tool can fetch a sample.
+- [ ] **Pins.** `venv\Scripts\python.exe tools\catalog_drift.py --env-file .env --update`
+      rewrites `pins/` (Core routes, `/v2` openapi, the entry's response shape). It is
+      read-only against the APIs and prints paths and field names, never values.
+- [ ] **Money.** `pytest tests/test_catalog.py` lists every pinned field that looks like
+      money and is not classified. Put each in the entry's `hidden` (costs, margins,
+      markups, rates, labour: nobody sees them), `restricted` (sales dollars, sell
+      prices: sales list in a DM), or `open` (a count that only looks like money). An
+      endpoint that is money throughout gets `audience = "sales"`. When unsure, hide it.
+- [ ] **Left out on purpose?** A GET the bot should not read goes in `excluded.toml`
+      with a reason; the coverage test fails on any pinned GET that is in neither file.
+- [ ] **Content test.** When the entry carries a rule that matters (a hidden cost, a
+      record start date, a "so far" note), pin it in `tests/test_catalog_content.py`.
+- [ ] **Eval row.** Add a row to `evals/questions.jsonl` with the question as a person
+      would ask it and `expect_tools_any`; a money endpoint gets a `money` row for each
+      of sales-in-a-DM, sales-in-a-channel and not-on-the-list.
+- [ ] **Core permission.** A Core route behind a named permission answers
+      `403 key-permission` until the `connectbot` key is granted it: the
+      `core-api-consumers` skill in `e:\laragon\www` re-issues the key (the user's call).
 - [ ] `pytest`, `ruff check`, `ruff format --check`, `mypy`: all clean.
+
+No prompt, router or formatter change is needed: the planner's index and the help
+text are generated from the entry.
 
 ## Verify
 
-1. Restart: `curl -X POST http://127.0.0.1:3000/ops/api/actions/python/connectbot/restart`
+1. `venv\Scripts\python.exe -m src.connectbot.ask "<question>" --user <id>` answers
+   it without Slack (add `--channel` for the channel audience). Dollars are masked
+   unless `--show-money`.
+2. Run the new eval rows: `--eval evals/questions.jsonl --out evals/runs/<stamp>.md
+   --only <ids> --max-dollars 0.25`. The summary line gives cost and seconds per question.
+3. Restart: `curl -X POST http://127.0.0.1:3000/ops/api/actions/python/connectbot/restart`
    (never `python main.py` alongside the managed instance).
-2. DM the bot `[DEV] <question>`. Check `classified_mode`, `endpoint`, the parameters,
-   and `decision_path`. Try 3 or more phrasings, including a follow-up ("and yesterday?").
-3. `logs\connectbot.log`: `Tool router called <name>(...) -> ok`, and no
-   `returned no data`.
-4. Ask a nearby question that should **not** hit the new endpoint, to catch rules
-   stealing queries from other endpoints.
+4. DM the bot `[DEV] <question>`. Check which tools ran with which parameters, the
+   outcome, the time per step and the dollars. Try 3 or more phrasings, a follow-up
+   ("and yesterday?"), and a nearby question that should use a different tool.
 
 ## Notification bridge (`notification_bridge.py`, :3010)
 
@@ -70,9 +75,16 @@ in every step below. All the steps key on that one name.
 
 ## Debugging "the bot answered wrong"
 
-1. `[DEV FULL] <same question>` shows the full trace, including the raw FastAPI response.
-2. Wrong endpoint → keyword rule order or a tool description is the cause; fix the rule
-   instead of adding prompt text.
-3. Right endpoint, wrong numbers → check the API directly (`curl` with the key
-   from `e:\connectFastAPI\.env`) before blaming the LLM.
-4. Right data, bad wording → `_build_business_prompt` / `_build_tool_router_prompt`.
+Start with `[DEV FULL] <same question>`: it shows the planned calls, each result
+after the money gate, and the spend.
+
+| What you see | Cause and fix |
+|---|---|
+| Wrong tool, or no tool | The planner chose from the index. Fix the entry's `answers` / `not_for` / `notes` so the right tool is the obvious one; a fact every question needs goes in `_FACTS` in `prompt.py`. |
+| Right tool, wrong parameters | The parameter description in the entry. A Core 400 lists the allowed parameters in the trace. |
+| Right call, wrong numbers | Call the API directly (key from `.env`, never printed) before blaming Claude; then it is a Core or compute bug. |
+| "I can't answer that" with a gap | Read the gap in `logs\questions.jsonl`: it names the missing data. That is an endpoint to build upstream. |
+| A figure labelled "could not be checked" | Claude wrote a number that is not in the evidence. Usually arithmetic the API should return ready-made. |
+| A dollar figure missing | Check the audience: sales list and a DM. Then the entry's `restricted` / `hidden` paths. |
+| Slow or costly | `[DEV]` splits the seconds into plan / fetch / explain and shows tokens. Large results are the usual cause: give the endpoint a filter or a summary upstream rather than sending long lists. A cached-token count of 0 on the second question in five minutes means a system prompt changed between questions. |
+| Bad wording or layout | The explainer rules in `prompt.py` (`_EXPLAINER`), or the renderer. |

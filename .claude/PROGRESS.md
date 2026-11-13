@@ -5,6 +5,29 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-11-13: the bot's brain is Claude, reading Core and FastAPI /v2
+Plan: `docs/superpowers/plans/2026-11-13-bot-brain-on-claude.md`.
+- **Three steps per question** (`agent_loop.py`): Haiku 5.5 picks the read calls from a
+  one-line tool index, code fetches them in parallel, Sonnet 5.5 explains from the results.
+  One extra fetch round at most. The keyword router, tool router, intent parser, insights,
+  the orchestrator and the OpenRouter and Ollama clients are gone.
+- **Two sources through one catalogue** (`src/connectbot/catalog/`): 46 Core API GETs
+  (live state) and 28 FastAPI `/v2` GETs (history). The bot no longer reads `/v1`. Adding
+  an endpoint is one TOML entry plus pins; the tool index, help text and money rules are
+  generated from it. `tools\catalog_drift.py` compares the pins with the live APIs.
+- **Money gate** (`gate.py`): costs, margins, markups and internal rates are removed for
+  everyone; sales dollars, quotes and sell prices reach only `SALES_ACCESS_USERS` in a DM;
+  units sold are open. It runs before Claude, the logs and `[DEV]` traces.
+- **GET only**: both data clients can only GET, and the Core key is refused on anything else.
+- **Checked numbers and fixed labels**: a number in the prose that is not in the evidence is
+  sent back once, then labelled. The bot adds "so far today", record start dates, the newer
+  sales split and "no quota on record" itself.
+- **Cost and time are logged per question** (`usage.py`, `logs\questions.jsonl`, `[DEV]`).
+  Measured live on 8 questions: about 2 cents and 4 to 11 seconds each.
+- `python -m src.connectbot.ask` asks one question without Slack; `--eval` runs
+  `evals/questions.jsonl` (96 rows: answers, money, no-write) under a spend cap.
+- 223 tests.
+
 ## 2026-10-07: fix: `<tool_call>` markup posted to Slack
 - Cause: when the model asked for more than 4 tools in one round, `run_tool_loop` ran 4
   and dropped the rest. Their call ids had no tool response, so OpenAI/Azure rejected the
