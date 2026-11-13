@@ -151,3 +151,60 @@ def frozen_today(monkeypatch: pytest.MonkeyPatch) -> date:
 def tool_call(name: str, arguments: dict[str, Any] | str, call_id: str = "c1") -> dict[str, Any]:
     args = arguments if isinstance(arguments, str) else json.dumps(arguments)
     return {"id": call_id, "type": "function", "function": {"name": name, "arguments": args}}
+
+
+# --- Claude (Anthropic SDK) fake --------------------------------------------
+
+
+def make_message(content: list[dict[str, Any]], stop_reason: str = "end_turn", **extra: Any) -> Any:
+    """A real SDK BetaMessage built from a plain dict, so code under test reads
+    the same objects the live API returns."""
+    from anthropic.types.beta import BetaMessage
+
+    payload: dict[str, Any] = {
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-opus-5-5",
+        "content": content,
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }
+    payload.update(extra)
+    return BetaMessage.model_validate(payload)
+
+
+def text_message(text: str) -> Any:
+    return make_message([{"type": "text", "text": text}])
+
+
+class _FakeMessages:
+    def __init__(self, owner: FakeClaude) -> None:
+        self._owner = owner
+
+    def create(self, **kwargs: Any) -> Any:
+        import copy
+
+        self._owner.requests.append(copy.deepcopy(kwargs))
+        if not self._owner.replies:
+            raise RuntimeError("FakeClaude called with no scripted reply")
+        reply = self._owner.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+class _FakeBeta:
+    def __init__(self, owner: FakeClaude) -> None:
+        self.messages = _FakeMessages(owner)
+
+
+class FakeClaude:
+    """Stands in for anthropic.Anthropic(): `.beta.messages.create(**kwargs)`
+    records a deep copy of kwargs and returns the next scripted reply."""
+
+    def __init__(self, replies: list[Any] | None = None) -> None:
+        self.replies: list[Any] = list(replies or [])
+        self.requests: list[dict[str, Any]] = []
+        self.beta = _FakeBeta(self)

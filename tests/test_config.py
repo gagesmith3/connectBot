@@ -20,6 +20,16 @@ _ENV_KEYS = [
     "SLACK_NOTIFY_CHANNEL_HEADING",
     "USE_TOOL_ROUTER",
     "ANSWER_SPEC_ENABLED",
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_MODEL",
+    "CLAUDE_EFFORT",
+    "CLAUDE_MAX_ROUNDS",
+    "CLAUDE_MAX_TOOL_CALLS",
+    "CLAUDE_DEADLINE_SECONDS",
+    "CORE_BASE_URL",
+    "CORE_API_KEY",
+    "DATA_TIMEOUT_SECONDS",
+    "QUESTION_LOG_FILE",
 ]
 
 
@@ -90,3 +100,37 @@ def test_answer_spec_defaults_on() -> None:
 def test_answer_spec_kill_switch(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("ANSWER_SPEC_ENABLED", "false")
     assert BotSettings.from_env().answer_spec_enabled is False
+
+
+def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
+    settings = BotSettings.from_env()
+    assert settings.claude_model == "claude-opus-5-5"
+    assert settings.claude_effort == "medium"
+    assert settings.claude_max_rounds == 12
+    assert settings.claude_max_tool_calls == 60
+    assert settings.claude_deadline_seconds == 240.0
+    assert settings.core_base_url == "http://127.0.0.1:9090/api/v1"
+    assert settings.core_api_key == ""
+    assert settings.data_timeout_seconds == 15.0
+    assert settings.question_log_file == "logs/questions.jsonl"
+
+
+def test_model_and_effort_are_overridable(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+    clean_env.setenv("CLAUDE_EFFORT", "high")
+    settings = BotSettings.from_env()
+    assert (settings.claude_model, settings.claude_effort) == ("claude-sonnet-5-5", "high")
+
+
+def test_unknown_effort_is_rejected(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("CLAUDE_EFFORT", "extreme")
+    with pytest.raises(ValueError, match="CLAUDE_EFFORT"):
+        BotSettings.from_env()
+
+
+def test_keys_never_appear_in_repr(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("ANTHROPIC_API_KEY", "sk-ant-PLANTED-1")
+    clean_env.setenv("CORE_API_KEY", "core-PLANTED-2")
+    text = repr(BotSettings.from_env())
+    for secret in ("sk-ant-PLANTED-1", "core-PLANTED-2", "xoxb-test", "xapp-test"):
+        assert secret not in text

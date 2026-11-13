@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
 
 class BotSettings:
     """Settings for the Connect Bot, loaded from environment variables"""
@@ -53,6 +55,16 @@ class BotSettings:
         server_port: int = 3000,
         ssl_cert_file: str | None = None,
         ssl_key_file: str | None = None,
+        anthropic_api_key: str = "",
+        claude_model: str = "claude-opus-5-5",
+        claude_effort: str = "medium",
+        claude_max_rounds: int = 12,
+        claude_max_tool_calls: int = 60,
+        claude_deadline_seconds: float = 240.0,
+        core_base_url: str = "http://127.0.0.1:9090/api/v1",
+        core_api_key: str = "",
+        data_timeout_seconds: float = 15.0,
+        question_log_file: str = "logs/questions.jsonl",
     ):
         self.slack_bot_token = slack_bot_token
         self.slack_signing_secret = slack_signing_secret
@@ -95,6 +107,42 @@ class BotSettings:
         self.server_port = server_port
         self.ssl_cert_file = ssl_cert_file
         self.ssl_key_file = ssl_key_file
+        self.anthropic_api_key = anthropic_api_key
+        self.claude_model = claude_model
+        if claude_effort not in EFFORT_LEVELS:
+            raise ValueError(f"CLAUDE_EFFORT must be one of {', '.join(EFFORT_LEVELS)}")
+        self.claude_effort = claude_effort
+        self.claude_max_rounds = claude_max_rounds
+        self.claude_max_tool_calls = claude_max_tool_calls
+        self.claude_deadline_seconds = claude_deadline_seconds
+        self.core_base_url = core_base_url.rstrip("/")
+        self.core_api_key = core_api_key
+        self.data_timeout_seconds = data_timeout_seconds
+        self.question_log_file = question_log_file
+
+    # Keys, tokens and secrets stay out of every repr, log line and trace.
+    _SECRET_FIELDS = frozenset(
+        {
+            "slack_bot_token",
+            "slack_signing_secret",
+            "slack_app_token",
+            "internal_api_token",
+            "woocommerce_webhook_secret",
+            "fastapi_api_key",
+            "openrouter_api_key",
+            "anthropic_api_key",
+            "core_api_key",
+        }
+    )
+
+    def __repr__(self) -> str:
+        shown = {
+            k: ("<set>" if v else "<unset>") if k in self._SECRET_FIELDS else v
+            for k, v in vars(self).items()
+            if k != "sales_access_users"
+        }
+        shown["sales_access_users"] = f"<{len(self.sales_access_users)} users>"
+        return f"BotSettings({shown})"
 
     @classmethod
     def from_env(cls) -> BotSettings:
@@ -176,6 +224,16 @@ class BotSettings:
         server_port = int(os.getenv("SERVER_PORT", "3000"))
         ssl_cert_file = os.getenv("SSL_CERT_FILE")
         ssl_key_file = os.getenv("SSL_KEY_FILE")
+        anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+        claude_model = os.getenv("CLAUDE_MODEL", "claude-opus-5-5").strip() or "claude-opus-5-5"
+        claude_effort = os.getenv("CLAUDE_EFFORT", "medium").strip().lower() or "medium"
+        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "12"))
+        claude_max_tool_calls = int(os.getenv("CLAUDE_MAX_TOOL_CALLS", "60"))
+        claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "240"))
+        core_base_url = os.getenv("CORE_BASE_URL", "http://127.0.0.1:9090/api/v1").strip()
+        core_api_key = os.getenv("CORE_API_KEY", "").strip()
+        data_timeout_seconds = float(os.getenv("DATA_TIMEOUT_SECONDS", "15"))
+        question_log_file = os.getenv("QUESTION_LOG_FILE", "logs/questions.jsonl").strip()
 
         if use_socket_mode and not slack_app_token:
             raise ValueError("SLACK_APP_TOKEN is required when USE_SOCKET_MODE=true")
@@ -222,4 +280,14 @@ class BotSettings:
             server_port=server_port,
             ssl_cert_file=ssl_cert_file,
             ssl_key_file=ssl_key_file,
+            anthropic_api_key=anthropic_api_key,
+            claude_model=claude_model,
+            claude_effort=claude_effort,
+            claude_max_rounds=claude_max_rounds,
+            claude_max_tool_calls=claude_max_tool_calls,
+            claude_deadline_seconds=claude_deadline_seconds,
+            core_base_url=core_base_url,
+            core_api_key=core_api_key,
+            data_timeout_seconds=data_timeout_seconds,
+            question_log_file=question_log_file,
         )
