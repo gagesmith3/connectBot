@@ -10,7 +10,7 @@ from collections.abc import Iterator, Mapping
 from datetime import date
 from typing import Any
 
-from .answer_spec import AnswerSpec, Evidence
+from .answer_spec import AnswerSpec, Evidence, used_evidence_keys
 
 UNGROUNDED = "Some figures here could not be checked against the data."
 SO_FAR = "Today is still running: these figures are so far (final at 00:20)."
@@ -32,8 +32,8 @@ def footer_lines(
     ungrounded: bool,
     today: date,
 ) -> list[str]:
-    used_keys = spec.sources()
-    used = [item for key, item in evidence.items() if not used_keys or key in used_keys]
+    used_keys = used_evidence_keys(spec, evidence)
+    used = [item for key, item in evidence.items() if key in used_keys]
     lines: list[str] = []
     if worked_out_rows is not None:
         if worked_out_rows > 0:

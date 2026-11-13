@@ -218,3 +218,21 @@ def test_list_index_in_a_field_path() -> None:
     }
     spec = parse_answer_spec(raw, evidence)
     assert spec is not None and len(spec.kpis) == 1
+
+
+def test_used_keys_widen_to_every_source_when_computed() -> None:
+    from src.connectbot.answer_spec import Kpi, used_evidence_keys
+
+    evidence = as_evidence(
+        {
+            "core_studhub_lots#1": {"data": []},
+            "core_studhub_lots#2": {"data": []},
+            "computed#1": make_evidence("computed#1", {"n": 1}, tool="code_execution"),
+        }
+    )
+    direct = AnswerSpec(layout="quick", headline="x", kpis=[Kpi("core_studhub_lots#2", "data", "a", "int")])
+    worked = AnswerSpec(layout="quick", headline="x", kpis=[Kpi("computed#1", "n", "a", "int")])
+    prose = AnswerSpec(layout="prose", headline="x")
+    assert used_evidence_keys(direct, evidence) == {"core_studhub_lots#2"}
+    assert used_evidence_keys(worked, evidence) == set(evidence)
+    assert used_evidence_keys(prose, evidence) == set(evidence)

@@ -16,7 +16,18 @@ from typing import Any
 from slack_sdk.models.blocks import Block, ContextBlock, DividerBlock, SectionBlock
 from slack_sdk.models.blocks.block_elements import MarkdownTextObject
 
-from .answer_spec import AnswerSpec, Column, Evidence, Kpi, Table, is_missing, never_read, resolve_path, table_rows
+from .answer_spec import (
+    AnswerSpec,
+    Column,
+    Evidence,
+    Kpi,
+    Table,
+    is_missing,
+    never_read,
+    resolve_path,
+    table_rows,
+    used_evidence_keys,
+)
 from .response_formatter import _MD_BOLD_RE, _split_sections
 
 # Monospace width that still renders unwrapped in Slack on a phone.
@@ -93,7 +104,7 @@ def _footer(evidence: Mapping[str, Evidence], used: set[str], lines: list[str]) 
     parts: dict[str, None] = {}  # ordered set
     kinds: set[str] = set()
     for key, item in evidence.items():
-        if used and key not in used:
+        if key not in used:
             continue
         if item.source == "computed":
             continue
@@ -231,7 +242,7 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
             text_lines.append(spec.body)
 
     blocks = blocks[: _SLACK_MAX_BLOCKS - 1]
-    footer_block = _footer(evidence, spec.sources(), footer)
+    footer_block = _footer(evidence, used_evidence_keys(spec, evidence), footer)
     if footer_block is not None:
         blocks.append(footer_block)
         text_lines.extend(footer)

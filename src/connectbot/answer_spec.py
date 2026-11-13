@@ -127,6 +127,16 @@ class AnswerSpec:
         return used
 
 
+def used_evidence_keys(spec: AnswerSpec, evidence: Mapping[str, Evidence]) -> set[str]:
+    """Evidence an answer rests on: the keys it names, or everything fetched this
+    turn when it names none (prose) or names computed evidence (the script read
+    the other results)."""
+    named = spec.sources()
+    if not named or any(evidence[k].source == "computed" for k in named if k in evidence):
+        return set(evidence)
+    return named & set(evidence)
+
+
 _KPI_SCHEMA = {
     "type": "object",
     "properties": {
