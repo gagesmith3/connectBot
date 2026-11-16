@@ -260,10 +260,6 @@
   "allowed": [],
   "permission": "orders_quote_manage"
  },
- "/orders/shipments/{id}": {
-  "allowed": [],
-  "permission": "@authenticated"
- },
  "/platform/groups": {
   "allowed": null,
   "permission": "manage_groups"

@@ -130,8 +130,3 @@ reason = "packing workflow helper"
 source = "core"
 path = "/heading/tv"
 reason = "TV view of /heading/headers"
-
-[[excluded]]
-source = "core"
-path = "/orders/shipments/{id}"
-reason = "no shipment exists yet, so its response shape cannot be pinned and gated; catalogue it once one does"

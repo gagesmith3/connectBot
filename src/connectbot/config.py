@@ -134,6 +134,7 @@ class BotSettings:
                 "orders": os.getenv("SLACK_NOTIFY_CHANNEL_ORDERS", "").strip(),
                 "ops": os.getenv("SLACK_NOTIFY_CHANNEL_OPS", "").strip(),
                 "secondary": os.getenv("SLACK_NOTIFY_CHANNEL_SECONDARY", "").strip(),
+                "shipping": os.getenv("SLACK_NOTIFY_CHANNEL_SHIPPING", "").strip(),
             }.items()
             if value
         }

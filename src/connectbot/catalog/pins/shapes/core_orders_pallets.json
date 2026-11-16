@@ -15,7 +15,6 @@
  "data[].sageReconcileNote": "null",
  "data[].sageReconciledAt": "null",
  "data[].sageReconciledBy": "null",
- "data[].shipmentId": "null",
  "data[].status": "string",
  "data[].submittedAt": "null|string",
  "data[].submittedBy": "null|string",

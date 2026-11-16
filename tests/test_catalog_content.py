@@ -72,7 +72,6 @@ EXCLUDED = {
     "/orders/pallets/{id}/candidates",
     "/orders/pallets/lot-check",
     "/heading/tv",
-    "/orders/shipments/{id}",
 }
 
 
