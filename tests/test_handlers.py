@@ -254,3 +254,33 @@ def test_final_answer_is_never_overwritten_by_a_late_loading_frame() -> None:
     _finalize(slack, "D1", placeholder, "the answer", [SectionBlock(text="the answer")], stop)
     time.sleep(0.5)
     assert slack.updates[-1]["text"] == "the answer"
+
+
+def test_loading_animation_stays_under_slacks_update_rate() -> None:
+    import inspect
+
+    from src.connectbot.handlers import _start_animation
+
+    interval = inspect.signature(_start_animation).parameters["interval"].default
+    assert 60 / interval <= 45  # chat.update is Tier 3: about 50 a minute
+
+
+def test_fallback_post_removes_the_stuck_placeholder() -> None:
+    from src.connectbot.handlers import _finalize
+
+    class RateLimited(FakeSlack):
+        def __init__(self) -> None:
+            super().__init__()
+            self.deleted: list[dict[str, Any]] = []
+
+        def chat_update(self, **kwargs: Any) -> dict[str, Any]:
+            raise RuntimeError("ratelimited")
+
+        def chat_delete(self, **kwargs: Any) -> dict[str, Any]:
+            self.deleted.append(kwargs)
+            return {"ok": True}
+
+    slack = RateLimited()
+    _finalize(slack, "D1", {"ts": "100.1"}, "the answer", [SectionBlock(text="the answer")], None)
+    assert slack.posts[-1]["text"] == "the answer"
+    assert slack.deleted == [{"channel": "D1", "ts": "100.1"}]

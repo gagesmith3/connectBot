@@ -108,6 +108,14 @@ def test_sales_entries_carry_definition_and_quota_note(catalog: tuple) -> None:
         assert "2026-04-01" in entries[name].notes, name
 
 
+def test_equipment_name_filters_list_the_stored_codes(catalog: tuple) -> None:
+    entries, _ = catalog
+    for name in ("v2_equipment_activity", "v2_sales_equipment"):
+        notes = entries[name].notes
+        assert "QUICKSHOT (Quick Shot)" in notes and "TITAN GFX" in notes, name
+        assert "if unsure" in notes.lower(), name
+
+
 def test_equipment_entries_carry_start_date(catalog: tuple) -> None:
     entries, _ = catalog
     for name, e in entries.items():

@@ -64,6 +64,8 @@ class Entry:
     open: tuple[str, ...]
     sample: tuple[tuple[str, str], ...] = ()
     sample_from: tuple[tuple[str, str], ...] = ()
+    # parameter -> values only a sales audience may send (sorting by dollars reveals the dollar order)
+    sales_only: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -195,7 +197,18 @@ def _build_entry(raw: Mapping[str, Any], expected_source: str, defaults: Default
         open=tuple(raw.get("open", ())),
         sample=tuple((str(k), str(v)) for k, v in sample.items()),
         sample_from=tuple((str(k), str(v)) for k, v in sample_from.items()),
+        sales_only=_sales_only(where, raw.get("sales_only", {}), params),
     )
+
+
+def _sales_only(where: str, raw: Any, params: tuple[Param, ...]) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    if not isinstance(raw, Mapping):
+        raise CatalogError(f"{where}: sales_only is a table of parameter = [values]")
+    names = {p.name for p in params}
+    for name in raw:
+        if name not in names:
+            raise CatalogError(f"{where}: sales_only names unknown parameter {name!r}")
+    return tuple((str(k), tuple(str(v) for v in values)) for k, values in raw.items())
 
 
 def _build_params(where: str, source: str, path: str, raw_params: Mapping[str, Any], pins: Pins) -> tuple[Param, ...]:

@@ -323,7 +323,7 @@ class Agent:
         entry = self._entries[name]
         params, problem = _convert(entry, raw.get("params"))
         if problem is None:
-            problem = _validate(entry, params)
+            problem = _validate(entry, params) or _access(entry, params, turn.audience)
         if problem:
             return f"[error] {name}: {problem}"
         key = turn.fetched.get(_signature(entry, params))
@@ -487,6 +487,8 @@ def _validate(entry: Entry, tool_input: dict[str, Any]) -> str | None:
         if p.required and tool_input.get(p.name) in (None, ""):
             return f"parameter {p.name!r} is required"
     for name, value in tool_input.items():
+        if known[name].in_path and not str(value).strip("."):
+            return f"parameter {name!r} must name a record"  # "." or ".." would step out of the route
         expected = _JSON_TYPES[known[name].type]
         if value is not None and (
             not isinstance(value, expected) or (known[name].type != "boolean" and isinstance(value, bool))
@@ -495,6 +497,15 @@ def _validate(entry: Entry, tool_input: dict[str, Any]) -> str | None:
         allowed_values = known[name].enum
         if allowed_values and value not in allowed_values:
             return f"parameter {name!r} must be one of {list(allowed_values)}"
+    return None
+
+
+def _access(entry: Entry, params: dict[str, Any], audience: Audience) -> str | None:
+    if audience.sales:
+        return None
+    for name, values in entry.sales_only:
+        if str(params.get(name, "")) in values:
+            return f"{name}={params[name]} needs sales access; leave it out or use another value"
     return None
 
 

@@ -119,7 +119,7 @@ def _post_loading(client: Any, channel: str) -> Any | None:
 
 
 def _start_animation(
-    client: Any, channel: str, placeholder: Any | None, interval: float = 0.45
+    client: Any, channel: str, placeholder: Any | None, interval: float = 1.5
 ) -> Callable[[], None] | None:
     if not placeholder or not placeholder.get("ts"):
         return None
@@ -169,6 +169,11 @@ def _finalize(
         except Exception as error:
             logger.warning("Unable to update loading message: %s", error)
     client.chat_postMessage(channel=channel, text=text, blocks=blocks)
+    if placeholder and placeholder.get("ts"):
+        try:
+            client.chat_delete(channel=channel, ts=placeholder["ts"])  # don't leave "..." behind
+        except Exception as error:
+            logger.warning("Unable to remove loading message: %s", error)
 
 
 def setup_handlers(

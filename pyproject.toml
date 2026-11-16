@@ -24,7 +24,6 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [tool.pytest.ini_options]
-# Root test_setup.py has network-calling test_* functions — never collect it.
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q --ignore=test_setup.py"
+addopts = "-q"

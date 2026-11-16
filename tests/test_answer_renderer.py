@@ -274,3 +274,51 @@ def test_footer_lists_each_tool_source_once() -> None:
     spec = _spec({"layout": "prose", "headline": "x"}, evidence)
     footer = _dicts(render(spec, evidence)[1])[-1]["elements"][0]["text"]
     assert footer == "Core: live 2:05 PM"
+
+
+# --- review fixes (2026-11-16) ----------------------------------------------------
+
+
+def test_kpi_naming_a_list_or_object_is_dropped() -> None:
+    data = {"data": [{"units": 3}, {"units": 4}], "meta": {"total": 2}, "count": 2}
+    spec = _spec(
+        {
+            "layout": "quick",
+            "headline": "Stock",
+            "kpis": [
+                {"source": "x#1", "field": "data", "label": "All rows"},
+                {"source": "x#1", "field": "meta", "label": "Meta"},
+                {"source": "x#1", "field": "count", "label": "Rows", "format": "int"},
+            ],
+        },
+        {"x#1": data},
+    )
+    assert [k.label for k in spec.kpis] == ["Rows"]
+
+
+def test_long_kpi_text_is_cut_to_fit_a_slack_field() -> None:
+    spec = _spec(
+        {"layout": "quick", "headline": "Note", "kpis": [{"source": "x#1", "field": "note", "label": "Note"}]},
+        {"x#1": {"note": "word " * 1000}},
+    )
+    _, blocks = render(spec, {"x#1": {"note": "word " * 1000}})
+    fields = [f["text"] for b in _dicts(blocks) for f in (b.get("fields") or [])]
+    assert fields and all(len(text) <= 300 for text in fields)
+
+
+def test_slack_control_markup_in_text_and_values_is_escaped() -> None:
+    data = {"customer": "<!channel> Acme & Co"}
+    spec = _spec(
+        {
+            "layout": "quick",
+            "headline": "Ping <!here>",
+            "body": "See <https://evil.example|Connect> now",
+            "kpis": [{"source": "x#1", "field": "customer", "label": "Customer <!everyone>"}],
+        },
+        {"x#1": data},
+    )
+    text, blocks = render(spec, {"x#1": data})
+    everything = _all_text(blocks) + text
+    for raw in ("<!channel>", "<!here>", "<!everyone>", "<https://evil.example|Connect>"):
+        assert raw not in everything
+    assert "&lt;!channel&gt; Acme &amp; Co" in _all_text(blocks)

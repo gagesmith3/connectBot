@@ -19,7 +19,7 @@ curl -X POST http://127.0.0.1:3000/ops/api/actions/python/connectbot/restart   #
 ```
 
 Config: `.env` (copy `.env.example`). Log: `logs\connectbot.log`.
-Connectivity check: `venv\Scripts\python.exe test_setup.py`.
+Live check without Slack: `venv\Scripts\python.exe -m src.connectbot.ask "machines in stock?" --user U123` (calls Claude; about a cent).
 
 ## Develop
 

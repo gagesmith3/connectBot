@@ -396,3 +396,27 @@ def test_core_results_are_stamped_in_server_local_time_not_utc(tmp_path: Path, m
     local = fetched.astimezone().isoformat(timespec="seconds")
     assert result.evidence["core_equipment_stock#1"].as_of == local
     assert f"as of {local}" in h.explain_prompt()
+
+
+# --- review fixes (2026-11-16) ----------------------------------------------------
+
+
+def test_sorting_sales_by_dollars_needs_sales_access(tmp_path: Path) -> None:
+    calls = ("v2_sales_items", {"from": "2026-01-01", "to": "2026-10-07", "sort": "amount"})
+    h = Harness(tmp_path, [plan(calls), msg(submit())])
+    h.ask("top items by revenue?", OPEN)
+    assert h.data.requests == []
+    assert "sort" in h.explain_prompt() and "sales access" in h.explain_prompt()
+
+    h2 = Harness(tmp_path, [plan(calls), msg(submit())])
+    h2.data.routes["/v2/sales/items"] = {"data": []}
+    h2.ask("top items by revenue?", SALES)
+    assert [r.url.params.get("sort") for r in h2.data.requests] == ["amount"]
+
+
+@pytest.mark.parametrize("value", ["..", ".", " .. "])
+def test_a_dots_only_path_value_is_refused_before_any_request(tmp_path: Path, value: str) -> None:
+    h = Harness(tmp_path, [plan(("core_studhub_lot", {"lot": value})), msg(submit())])
+    h.ask("lot ..?")
+    assert h.data.requests == []
+    assert "core_studhub_lot" in h.explain_prompt() and "[error]" in h.explain_prompt()

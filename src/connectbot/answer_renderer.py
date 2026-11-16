@@ -121,12 +121,21 @@ def _footer(evidence: Mapping[str, Evidence], used: set[str], lines: list[str]) 
     return ContextBlock(elements=[MarkdownTextObject(text="  |  ".join(parts))])
 
 
+_KPI_CHARS = 250  # Slack allows 2,000 per field; a KPI is one value
+
+
+def _esc(text: str) -> str:
+    """Slack's three control characters, so text from records or the model can't ping
+    a channel (<!channel>) or dress up a link (<url|label>)."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _clean(text: str) -> str:
-    return _MD_BOLD_RE.sub(r"*\1*", text).strip()
+    return _esc(_MD_BOLD_RE.sub(r"*\1*", text).strip())
 
 
 def _headline_block(headline: str) -> SectionBlock:
-    return SectionBlock(text=f"*{headline.replace('*', '').strip()}*")
+    return SectionBlock(text=f"*{_esc(headline.replace('*', '').strip())}*")
 
 
 def _kpi_text(kpi: Kpi, evidence: Mapping[str, Evidence]) -> str:
@@ -137,11 +146,12 @@ def _kpi_text(kpi: Kpi, evidence: Mapping[str, Evidence]) -> str:
         return "—"
     if never_read(data, kpi.field):
         return NOT_RECORDED
-    return format_value(value, kpi.format)
+    text = _esc(format_value(value, kpi.format))
+    return text if len(text) <= _KPI_CHARS else text[: _KPI_CHARS - 1] + "…"
 
 
 def _kpi_block(kpis: list[Kpi], evidence: Mapping[str, Evidence]) -> SectionBlock:
-    fields = [MarkdownTextObject(text=f"*{kpi.label}*\n{_kpi_text(kpi, evidence)}") for kpi in kpis[:_MAX_FIELDS]]
+    fields = [MarkdownTextObject(text=f"*{_esc(kpi.label)}*\n{_kpi_text(kpi, evidence)}") for kpi in kpis[:_MAX_FIELDS]]
     return SectionBlock(fields=fields)
 
 
@@ -215,12 +225,12 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
     text_lines: list[str] = []
     if spec.headline:
         blocks.append(_headline_block(spec.headline))
-        text_lines.append(spec.headline.replace("*", ""))
+        text_lines.append(_esc(spec.headline.replace("*", "")))
 
     if spec.layout == "rundown":
         for section in spec.sections:
             blocks.append(DividerBlock())
-            title = f"*{section.title.replace('*', '')}*" if section.title else ""
+            title = f"*{_esc(section.title.replace('*', ''))}*" if section.title else ""
             intro = "\n".join(part for part in (title, _clean(section.headline)) if part)
             if intro:
                 blocks.append(SectionBlock(text=intro))
@@ -231,7 +241,7 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
                 blocks.extend(_table_blocks(section.table, evidence))
             summary = ": ".join(part for part in (section.title, section.headline) if part)
             if summary:
-                text_lines.append(summary.replace("*", ""))
+                text_lines.append(_esc(summary.replace("*", "")))
     else:
         if spec.kpis and spec.layout != "prose":
             blocks.append(_kpi_block(spec.kpis, evidence))
@@ -239,7 +249,7 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
         if spec.table and spec.layout == "table":
             blocks.extend(_table_blocks(spec.table, evidence))
         if spec.body:
-            text_lines.append(spec.body)
+            text_lines.append(_esc(spec.body))
 
     blocks = blocks[: _SLACK_MAX_BLOCKS - 1]
     footer_block = _footer(evidence, used_evidence_keys(spec, evidence), footer)

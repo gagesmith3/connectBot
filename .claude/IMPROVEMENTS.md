@@ -16,6 +16,15 @@ then a catalogue entry (`skills/connectbot/SKILL.md`). New ones show up as `gaps
   (about 1,500 rows) with no material filter and no total by material, so the bot sees
   only the first rows and says it cannot total it. Needs a filter or a per-material
   summary in Core. (2026-11-13)
+- **Seen live 2026-11-13/14** (each answered as a gap, 7 to 9 cents, because the only
+  source was a long unranked list):
+  - "What size stud do we make the most?" needs production totals by stud size (a
+    `/v2` heading or lot summary grouped by size).
+  - "Who is our biggest customer?" needs a ranked customer summary (units or orders) over
+    a period; `core_orders_customers` is a directory, not a ranking.
+  - "Which open sales orders don't we have enough stock for?" needs open-order demand
+    against stock in Core (149 open orders and ~1,500 inventory rows are too long to
+    match in the model, and the bot must not do that math).
 
 ## 2. Long lists are the slow, costly, weakly answered questions
 Each result is cut to 15,000 characters before Claude sees it. An endpoint that returns
@@ -47,19 +56,13 @@ beside compute's `core_api_drift` that runs it and posts differences through the
 Option: persist the last few exchanges per conversation (SQLite or a JSON file under
 `logs/`) with a TTL.
 
-## 6. Two leftover scripts still test the old setup
-- `test_setup.py` (root) checks OpenRouter settings and FastAPI `/v1`. Rewrite it for
-  the Anthropic key, Core and `/v2`, or delete it.
-- `tools\claude_smoke.py` sends a code-execution request the bot no longer makes.
-  Rewrite it for the planner and explainer request shapes, or delete it.
-
-## 7. Slack connectivity noise
+## 6. Slack connectivity noise
 ~7k `getaddrinfo failed` / "failed to check the current session" errors
 (DNS/network outages; observed 2026-10-07). Socket Mode reconnects on its own, but
 nothing alerts when the bot is offline for long. Consider exposing a "last Slack
 event / connected" field on `/internal/health` for the Node ops dashboard.
 
-## 8. Small waste in the agent
+## 7. Small waste in the agent
 - Identical calls inside one plan all run; only a repeat in the extra fetch round is
   skipped.
 - A second explainer round re-sends the evidence at the full input rate. It is rare
@@ -77,3 +80,18 @@ event / connected" field on `/internal/health` for the Node ops dashboard.
 - Proactive alerts: wire shortage or failing compute job → post via the bridge.
 - Slash command (`/connect backlog`) for quick lookups without Claude.
 - CI (GitHub Actions running the four checks) once the repo has a remote.
+
+## Review leftovers (final review, 2026-11-16; all minor)
+- A sales-dollar field added upstream to an open entry reaches everyone until
+  `catalog_drift.py` runs: unlike costs, there is no name pattern catching it.
+- `submit_answer` listed before `report_gap` (or `fetch_more`) in one reply: the outcome
+  says "answered" instead of "no_endpoint", and a trailing `fetch_more` still fetches.
+- The 60-second deadline is checked only between explainer rounds; a hung data call
+  (15 s, retried) can push a question well past it.
+- A data-call error other than a timeout or transport error (e.g. a bad content
+  encoding) crashes the question instead of becoming an error note.
+- Two identical calls in one plan are both fetched.
+- A question asked in a thread is answered at the channel root (`thread_ts` is not
+  passed); unchanged from before the Claude bot.
+- If Slack's `message.channels` event is subscribed, a channel @mention may be
+  answered twice; not checked.

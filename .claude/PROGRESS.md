@@ -29,7 +29,12 @@ Plan: `docs/superpowers/plans/2026-11-13-bot-brain-on-claude.md`.
   0.1 cents and 3 to 4 seconds.
 - `python -m src.connectbot.ask` asks one question without Slack; `--eval` runs
   `evals/questions.jsonl` (96 rows: answers, money, no-write) under a spend cap.
-- 234 tests.
+- After cutover (2026-11-13 to 16): the loading dots no longer overwrite or outlive an answer
+  (and update at a rate Slack allows); times are Eastern; equipment filters use the stored
+  codes (`QUICKSHOT`); a KPI naming a whole list is dropped instead of crashing the reply;
+  Slack markup in record text is escaped; non-sales users can't sort sales by dollars; a
+  `..` path value is refused. The Haiku-to-Sonnet handover was checked live.
+- 247 tests.
 
 ## 2026-10-07: fix: `<tool_call>` markup posted to Slack
 - Cause: when the model asked for more than 4 tools in one round, `run_tool_loop` ran 4

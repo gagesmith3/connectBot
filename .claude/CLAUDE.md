@@ -136,13 +136,17 @@ generated from it. `tools\catalog_drift.py` compares the pins with the live APIs
   everyone: the entry's `hidden` paths plus any key matching `hidden_name_pattern`,
   so a cost field Core adds tomorrow is caught. Sales dollars, quotes and sell
   prices (`restricted` paths, and whole entries with `audience = "sales"`) reach
-  only people on `SALES_ACCESS_USERS`, and only in a DM. Units sold are open. The
+  only people on `SALES_ACCESS_USERS`, and only in a DM. A parameter value that would
+  reveal the dollar order (`sales_only`, e.g. sorting sales items by `amount`) is refused
+  for everyone else before the request. Units sold are open. The
   gate runs before Claude, the logs and any `[DEV]` trace.
 - **Grounded or nothing.** Every figure comes from fetched evidence. Missing data
   is reported as a gap (`report_gap`, logged in `questions.jsonl`), not estimated.
 - **Slack output.** Claude names fields; the renderer fills KPI and table values.
   Text uses `*single asterisks*`, no markdown tables or headings; sections stay
-  ≤2900 characters and tables ≤44 characters wide so they fit a phone.
+  ≤2900 characters, KPI values ≤250 and tables ≤44 characters wide so they fit a phone.
+  `<`, `>` and `&` from records or the model are escaped, so nothing can ping a channel
+  or disguise a link.
 - **Prompt caching.** System prompts never change between questions: no date, user
   or per-question text in them (those go in the user turn). The cache marker sits
   on the system prompt, not on the request. Check the cached-token count in `[DEV]`

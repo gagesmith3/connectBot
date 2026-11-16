@@ -171,7 +171,7 @@ path = "/v2/equipment/activity"
 group = "Equipment"
 answers = "Official counts of units built, shipped, assigned, unassigned and in/out of repair, per day, month, year or total, by model, name or type. 'How many Quick Shots did we build last year' is answered here."
 not_for = "Units sold to customers: use v2_sales_equipment. Which units: use v2_equipment_activity_units."
-notes = "Equipment activity starts 2025-01-24: meta.recordsFrom is the first day counted, and there are no counts before it. period = day | month | year | total; groupBy = model | name | type | total."
+notes = "Equipment activity starts 2025-01-24: meta.recordsFrom is the first day counted, and there are no counts before it. period = day | month | year | total; groupBy = model | name | type | total. name takes the stored code exactly. Machines: QUICKSHOT (Quick Shot), MODULAR, FREEDOM, LIBERTY, TITAN, TITAN GFX, ATLAS, FUSION 600, FUSION 1000. Guns: A2, A3, C1, C2, CA, Ci, G1, M1, S1, S2, S3. If unsure of a code, groupBy name with no name filter."
 rows = "data"
 params.from = "First day."
 params.to = "Last day."
@@ -267,6 +267,7 @@ params.equipGroup = "MAIN, ACCESSORY or AUTOMATION."
 params.customerId = "Only what this customer bought."
 params.search = "Item id or description."
 params.sort = "amount or quantity."
+sales_only = { sort = ["amount"] }
 params.limit = "Most items (default 50)."
 
 [[entry]]
@@ -276,7 +277,7 @@ path = "/v2/sales/equipment"
 group = "Sales"
 answers = "Equipment sold: units by model, type or group (main equipment, accessories, automation) per period. 'How many Quick Shots did we sell last year' and 'how many modulars this year' are answered here. Units are open to everyone; dollars only on the sales list in a DM."
 not_for = "Units built: use v2_equipment_activity. Stud items: use v2_sales_items."
-notes = "Sales are booked by order date from Sage, records from 2015. Main equipment is machines, guns and resale welders (Hybroco, Davis Arc Grizzly) under their own model names; every 8-, 9- and AC item is an accessory; automation is weld heads and feeder bowls. units is null on accessory rows. This split is a newer definition than the roundup email; totals match. There is no sales target or quota anywhere: say so if asked. Versus last year: a day or week compares with the same weekdays 364 days back; month, quarter and year use calendar dates."
+notes = "Sales are booked by order date from Sage, records from 2015. Main equipment is machines, guns and resale welders (Hybroco, Davis Arc Grizzly) under their own model names; every 8-, 9- and AC item is an accessory; automation is weld heads and feeder bowls. units is null on accessory rows. This split is a newer definition than the roundup email; totals match. There is no sales target or quota anywhere: say so if asked. Versus last year: a day or week compares with the same weekdays 364 days back; month, quarter and year use calendar dates. model takes the stored code exactly. Machines: QUICKSHOT (Quick Shot), MODULAR, FREEDOM, LIBERTY, TITAN, TITAN GFX, ATLAS, FUSION 600, FUSION 1000. Guns: A2, A3, C1, C2, CA, Ci, G1, M1, S1, S2, S3. Resale: GRIZZLY, GRIZZLY MAX, GRIZZLY PRO, HYBROCO PIN, HYBROCO STUD, HYBROCO XL. If unsure of a code, groupBy model with no model filter."
 rows = "data"
 restricted = ["data[].amount", "meta.totals.mainEquipment", "meta.totals.accessories", "meta.totals.automation"]
 open = ["meta.totals"]  # its dollar children are restricted above; units stay

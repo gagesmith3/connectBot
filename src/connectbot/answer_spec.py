@@ -269,8 +269,11 @@ def _parse_kpis(raw: Any, evidence: Mapping[str, Evidence]) -> list[Kpi]:
             continue
         source = _source(item, evidence)
         path = item.get("field")
-        if source is None or not isinstance(path, str) or is_missing(resolve_path(evidence[source].data, path)):
+        if source is None or not isinstance(path, str):
             continue
+        value = resolve_path(evidence[source].data, path)
+        if is_missing(value) or isinstance(value, dict | list):
+            continue  # a KPI is one value; a whole list or object belongs in a table
         label = _text(item.get("label"), 40) or path.rsplit(".", 1)[-1].replace("_", " ")
         kpis.append(Kpi(source=source, field=path, label=label, format=_format(item.get("format"))))
     return kpis[:MAX_KPIS]
