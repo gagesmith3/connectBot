@@ -5,6 +5,15 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-11-17: orders pins follow the buckets-and-notes change
+- Pins for `core_orders_open`, `core_orders_order` and `core_orders_customer` re-read from 9090: added the bucket,
+  coverage, ship-to/via/terms and line `lineGuid`/`bin` keys; removed `reviewReason`, `meta.needsReview`,
+  `meta.shippedNotClosed`, `totals.review` and `totals.complete`. Every Sage-open order is now `open`; the bucket is
+  filed by hand, so the catalogue text says that instead of "needs review".
+- Staff-typed free text (`notes`, `customerNote`, `bucketReason`, `bucketHistory`, `specialInstructions`,
+  `shippingNote`) is `hidden` in `core.toml`, so the bot reads no notes (spec non-goal). `POST /orders/{number}/assign`
+  is a write; the drift tool and catalogue only see GET routes, so it is never offered.
+
 ## 2026-11-13: the bot's brain is Claude, reading Core and FastAPI /v2
 Plan: `docs/superpowers/plans/2026-11-13-bot-brain-on-claude.md`.
 - **Three steps per question** (`agent_loop.py`): Haiku 5.5 picks the read calls from a
