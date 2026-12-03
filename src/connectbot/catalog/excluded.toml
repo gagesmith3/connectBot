@@ -128,5 +128,11 @@ reason = "packing workflow helper"
 
 [[excluded]]
 source = "core"
+path = "/orders/ship-order-candidates"
+reason = "shipping workflow helper"
+
+[[excluded]]
+source = "core"
 path = "/heading/tv"
 reason = "TV view of /heading/headers"
+

@@ -44,7 +44,7 @@ def _run_rows(rows: list[EvalRow], replies: list[Any], routes: dict[str, Any], *
     data = FakeDataServer(routes)
     return run_eval(
         rows,
-        make_settings(question_log_file=str(kwargs.pop("log"))),
+        make_settings(question_log_file=str(kwargs.pop("log")), question_max_dollars=100.0),
         sdk=FakeClaude(replies),
         transport=data.transport,
         clock=lambda: NOW,

@@ -43,6 +43,9 @@ class QuestionLog:
         spend: dict[str, Any] | None = None,
         timings: dict[str, float] | None = None,
         explainer: str | None = None,
+        body_chars: int | None = None,
+        fetches: int | None = None,
+        trail: list[list[str]] | None = None,
     ) -> None:
         line = {
             "ts": datetime.now().isoformat(timespec="seconds"),
@@ -60,6 +63,12 @@ class QuestionLog:
                 line[key] = spend.get(key)
         if explainer:
             line["explainer"] = explainer
+        if body_chars is not None:
+            line["body_chars"] = body_chars
+        if fetches is not None:
+            line["fetches"] = fetches
+        if trail is not None:
+            line["trail"] = trail  # tool names per fetch round: which trails questions follow
         for step, step_seconds in (timings or {}).items():
             line[f"{step}_s"] = round(step_seconds, 2)
         try:

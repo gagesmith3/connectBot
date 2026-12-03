@@ -245,3 +245,13 @@ def test_bracket_indexes_resolve_like_dotted_ones() -> None:
     assert resolve_path(data, "data[0].units") == 7
     assert resolve_path(data, "data.0.units") == 7
     assert never_read(data, "periods[0].actual") is True
+
+
+def test_headline_and_body_carry_the_length_rules_at_both_levels() -> None:
+    from src.connectbot.answer_spec import SUBMIT_ANSWER_TOOL
+
+    props = SUBMIT_ANSWER_TOOL["input_schema"]["properties"]
+    section = props["sections"]["items"]["properties"]
+    for level in (props, section):
+        assert "usually left empty" in level["body"]["description"]
+        assert "12 words" in level["headline"]["description"]

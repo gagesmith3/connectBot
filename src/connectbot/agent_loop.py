@@ -8,8 +8,9 @@ Two calls per question (plan revisions R1 and R2).
 3. Explain: the fast model (Haiku) answers a simple question; the careful model
    (Sonnet) answers a full one and takes over any second round. The explainer
    gets the question and every gated result and calls
-   submit_answer. It may say what data is still missing (fetch_more, once: the
-   planner picks those calls too) or record a gap (report_gap). It never sees
+   submit_answer. It may say what data is still missing (fetch_more, up to
+   CLAUDE_MAX_FETCHES times, naming ids from earlier results so a trail can be
+   followed; the planner picks those calls too) or record a gap (report_gap). It never sees
    the tool list. The renderer fills KPI and table values from the evidence,
    the number check bounces an invented figure once, and the bot adds its own
    labels.
@@ -53,6 +54,8 @@ from .prompt import (
 )
 from .question_log import QuestionLog
 from .readonly_http import DataResponse, fill_path
+from .sign import MAX_COMMANDS as MAX_SIGN_COMMANDS
+from .sign import SignClient
 from .usage import Spend
 from .v2_client import V2Client
 
@@ -77,6 +80,12 @@ TOO_LONG = (
 REFUSED = "Sorry, I can't help with that one."
 NO_DATA_FETCHED = "No data was fetched for this question."
 NO_MORE = "There are no more fetches for this question; answer with what you have, or report_gap."
+NEAR_LIMIT = (
+    "This question is close to its time or spend limit, so no more fetching; answer with what you have, "
+    "or report_gap for what is missing."
+)
+SOFT_LIMIT = 2 / 3  # share of the hard time and spend limits past which fetch_more is refused
+CACHED_RESULT_MESSAGES = 2  # cache markers on fetch_more results (system + 2 = 3 of 4 breakpoints)
 
 
 @dataclass
@@ -106,12 +115,17 @@ class _Turn:
     counters: dict[str, int] = field(default_factory=dict)
     tools_called: list[str] = field(default_factory=list)
     calls: list[dict[str, Any]] = field(default_factory=list)
+    body_chars: int | None = None
     gaps: list[dict[str, Any]] = field(default_factory=list)
     bounces: int = 0
     rounds: int = 0
-    fetched_more: bool = False
+    fetches: int = 0
+    trail: list[list[str]] = field(default_factory=list)
+    cache_marks: int = 0
     fetched: dict[str, str] = field(default_factory=dict)
     depth: str = "full"
+    sign_commands: list[dict[str, Any]] = field(default_factory=list)
+    sign_done: bool = False
     explainer: str = ""
     timings: dict[str, float] = field(default_factory=lambda: {"plan": 0.0, "fetch": 0.0, "explain": 0.0})
 
@@ -139,7 +153,9 @@ class Agent:
         clock: Callable[[], datetime] = datetime.now,
         *,
         fast: ClaudeClient | None = None,
+        sign: SignClient | None = None,
     ) -> None:
+        self._sign = sign
         self._planner = planner
         self._claude = claude
         self._fast = fast
@@ -150,8 +166,9 @@ class Agent:
         self._log = question_log
         self._clock = clock
         listed = list(entries)
-        self._plan_system = {sales: planner_system(listed, sales) for sales in (False, True)}
-        self._plan_schema = {sales: calls_schema(listed, sales) for sales in (False, True)}
+        sign_catalog = sign.catalog if sign is not None else None
+        self._plan_system = {sales: planner_system(listed, sales, sign_catalog) for sales in (False, True)}
+        self._plan_schema = {sales: calls_schema(listed, sales, sign is not None) for sales in (False, True)}
         self._system = system_prompt()
         self._tools = [SUBMIT_ANSWER_TOOL, REPORT_GAP_TOOL, FETCH_MORE_TOOL]
         self._offered = {
@@ -183,6 +200,9 @@ class Agent:
             spend=turn.spend.as_dict(),
             timings=turn.timings,
             explainer=turn.explainer or self._claude.model,
+            body_chars=turn.body_chars,
+            fetches=turn.fetches,
+            trail=turn.trail,
         )
         logger.info(
             "Answered (%s) in %.1fs, %s Claude calls, ~$%.4f",
@@ -199,6 +219,7 @@ class Agent:
         context = turn.context = user_turn(turn.question, turn.audience, self._clock(), history)
         planned, turn.depth = self._plan(turn, context)
         notes = self._fetch(turn, planned)
+        notes += self._apply_sign(turn)
         data = "\n\n".join(notes) if notes else NO_DATA_FETCHED
         messages: list[Any] = [
             {
@@ -212,7 +233,7 @@ class Agent:
         while True:
             if turn.rounds >= self._settings.claude_max_rounds:
                 raise _Stop(TOO_LONG)
-            if time.monotonic() - turn.started > self._settings.claude_deadline_seconds:
+            if self._over_limit(turn, 1.0):
                 raise _Stop(TOO_LONG)
             turn.rounds += 1
             explainer = self._explainer(turn)
@@ -237,6 +258,7 @@ class Agent:
 
             results: list[dict[str, Any]] = []
             final: AgentResult | None = None
+            fetches_before = turn.fetches
             for block in uses:
                 if block.name == "submit_answer":
                     outcome = self._submit(turn, block)
@@ -253,6 +275,11 @@ class Agent:
                     results.append(_tool_result(block.id, f"tool {block.name!r} is not offered", error=True))
             if final is not None:
                 return final
+            if turn.fetches > fetches_before and turn.cache_marks < CACHED_RESULT_MESSAGES:
+                # New evidence arrived: cache the conversation up to here so later rounds read it at the
+                # cached rate. Only this newly appended message is marked; earlier ones never change.
+                results[-1] = {**results[-1], "cache_control": {"type": "ephemeral"}}
+                turn.cache_marks += 1
             messages.append({"role": "user", "content": results})
 
     def _explainer(self, turn: _Turn) -> ClaudeClient:
@@ -284,12 +311,25 @@ class Agent:
             logger.warning("Planner reply was not JSON; answering without data")
             return [], "full"
         depth = "simple" if reply.get("depth") == "simple" else "full"
+        wanted = reply.get("sign")
+        if self._sign is not None and not turn.sign_done and not turn.sign_commands and isinstance(wanted, list):
+            turn.sign_commands = [c for c in wanted if isinstance(c, dict)][:MAX_SIGN_COMMANDS]
         return (list(calls)[:MAX_CALLS] if isinstance(calls, list) else []), depth
 
+    def _over_limit(self, turn: _Turn, share: float) -> bool:
+        """Past `share` of the question's time or spend limit."""
+        elapsed = time.monotonic() - turn.started
+        return (
+            elapsed > self._settings.claude_deadline_seconds * share
+            or turn.spend.dollars >= self._settings.question_max_dollars * share
+        )
+
     def _fetch_more(self, turn: _Turn, block: Any) -> dict[str, Any]:
-        if turn.fetched_more:
+        if turn.fetches >= self._settings.claude_max_fetches:
             return _tool_result(block.id, NO_MORE, error=True)
-        turn.fetched_more = True
+        if self._over_limit(turn, SOFT_LIMIT):
+            return _tool_result(block.id, NEAR_LIMIT, error=True)
+        turn.fetches += 1
         need = str(dict(block.input or {}).get("need", "")).strip()
         planned, _ = self._plan(turn, more_turn(turn.context, turn.calls, need))
         notes = self._fetch(turn, planned)
@@ -301,8 +341,13 @@ class Agent:
         """Run planned calls (offered, valid ones in parallel); one note per call, in order.
         A call already fetched for this question is not sent again."""
         began = time.monotonic()
-        prepared: list[_Call | str] = [self._prepare(turn, raw) for raw in planned]
+        unique: dict[str, Any] = {}
+        for raw in planned:  # the same call twice in one plan runs once
+            unique.setdefault(json.dumps(raw, sort_keys=True, default=str), raw)
+        prepared: list[_Call | str] = [self._prepare(turn, raw) for raw in unique.values()]
         runnable = [c for c in prepared if isinstance(c, _Call)]
+        if runnable:
+            turn.trail.append([c.entry.name for c in runnable])
         with ThreadPoolExecutor(max_workers=max(1, len(runnable))) as pool:
             responses = list(pool.map(self._get, runnable))
         turn.timings["fetch"] += time.monotonic() - began
@@ -315,6 +360,29 @@ class Agent:
                 response, seconds = by_call[id(item)]
                 notes.append(self._record(turn, item, response, seconds))
         return notes
+
+    def _apply_sign(self, turn: _Turn) -> list[str]:
+        """Run the planner's sign commands, once per question; anyone may ask.
+        The outcome becomes evidence `sign#1` so the explainer reports it truthfully."""
+        if self._sign is None or turn.sign_done or not turn.sign_commands:
+            return []
+        turn.sign_done = True
+        began = time.monotonic()
+        result = self._sign.apply(turn.sign_commands)
+        turn.timings["fetch"] += time.monotonic() - began
+        turn.tools_called.append("sign")
+        key = turn.next_key("sign")
+        turn.calls.append({"tool": "sign", "params": result.commands, "status": 200 if result.ok else 0, "rows": 0})
+        turn.evidence[key] = Evidence(
+            key=key,
+            tool="sign",
+            source="computed",
+            params={},
+            data={"ok": result.ok, "result": result.summary},
+            as_of=self._clock().isoformat(timespec="seconds"),
+            rows=1,
+        )
+        return [f"[{key}] sign: {result.summary}"]
 
     def _prepare(self, turn: _Turn, raw: Any) -> _Call | str:
         name = str(raw.get("tool", "")) if isinstance(raw, dict) else ""
@@ -388,7 +456,8 @@ class Agent:
 
     def _render(self, turn: _Turn, spec: AnswerSpec, ungrounded: bool) -> AgentResult:
         lines = footer_lines(spec, turn.evidence, turn.question, None, ungrounded, self._clock().date())
-        text, blocks = render(spec, turn.evidence, lines)
+        text, blocks = render(spec, turn.evidence, lines, native_tables=self._settings.slack_native_tables)
+        turn.body_chars = len(spec.body) + sum(len(section.body) for section in spec.sections)
         if turn.gaps:
             outcome: Outcome = "no_endpoint"
         elif spec.status == "no_data":
@@ -427,7 +496,8 @@ class Agent:
             "worked_out_rows": None,
             "gaps": turn.gaps,
             "bounces": turn.bounces,
-            "fetched_more": turn.fetched_more,
+            "fetches": turn.fetches,
+            "trail": turn.trail,
             "spend": turn.spend.as_dict(),
             "timings": {step: round(seconds, 2) for step, seconds in turn.timings.items()},
             "seconds": round(time.monotonic() - turn.started, 2),

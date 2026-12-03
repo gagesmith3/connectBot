@@ -1,0 +1,51 @@
+# The shop sign (WLED on an ESP32, smartsign.local). This is the CLOSED list of
+# things the bot may ask the sign to do: the planner picks names from here and
+# src/connectbot/sign.py turns them into WLED state. Nothing outside this file can
+# reach the sign. Ids come from the device: GET /presets.json, /json/eff, /json/state.
+
+[presets]            # name = WLED preset id (the Off preset is the "power off" command)
+"RWB" = 1
+"White" = 2
+"Running RWB" = 3
+"Halloween" = 5
+"Halloween 2" = 6
+
+[segments]           # name = WLED segment id; segment 0 ("full") is deliberately not listed
+"globe_top" = 1
+"globe_bottom" = 2
+"IWT_top" = 3
+"IWT_bottom" = 4
+"stud_welding" = 5
+
+[effects]            # name = WLED effect id
+"Solid" = 0
+"Blink" = 1
+"Breathe" = 2
+"Wipe" = 3
+"Colorloop" = 8
+"Rainbow" = 9
+"Scan" = 10
+"Fade" = 12
+"Theater" = 13
+"Running" = 15
+"Twinkle" = 17
+"Sparkle" = 20
+"Chase" = 28
+"Fireworks" = 42
+"Pride 2015" = 63
+"Fire 2012" = 66
+"Candle" = 88
+"Pacifica" = 101
+
+[colors]             # name = [r, g, b]
+"red" = [255, 0, 0]
+"orange" = [255, 100, 0]
+"yellow" = [255, 200, 0]
+"green" = [0, 255, 0]
+"cyan" = [0, 255, 255]
+"blue" = [0, 0, 255]
+"light blue" = [64, 182, 255]
+"purple" = [140, 0, 255]
+"pink" = [255, 40, 120]
+"white" = [255, 255, 255]
+"warm white" = [255, 180, 90]

@@ -145,6 +145,13 @@ _TABLE_SCHEMA = {
     "required": ["rows", "columns"],
 }
 
+_HEADLINE_DESC = "One line, about 12 words or fewer, that answers the question directly."
+_BODY_DESC = (
+    "Optional; usually left empty. At most two short sentences adding only what the headline, kpis and table "
+    "don't show (a caveat, the one row that matters). Never restate a figure shown in a kpi or the table, "
+    "never repeat the question, no preamble and no closing offer."
+)
+
 SUBMIT_ANSWER_TOOL: dict[str, Any] = {
     "name": "submit_answer",
     "description": (
@@ -153,16 +160,16 @@ SUBMIT_ANSWER_TOOL: dict[str, Any] = {
         "evidence (a tool result or a code-execution JSON line), or the answer is sent back.\n"
         "Layouts: quick = status or one number (headline + 2-4 kpis); table = lists, rankings, breakdowns; "
         "rundown = several topics (one section each); prose = explanations.\n"
-        "Text uses Slack mrkdwn: *single asterisks* for bold, no markdown tables or headings. The body adds "
-        "one short sentence the kpis don't show, or is left out.\n"
+        "Text uses Slack mrkdwn: *single asterisks* for bold, no markdown tables or headings. Keep it short: "
+        "the headline answers, the kpis and table carry the figures, the body is usually empty.\n"
         "status: answered, or no_data when the tools returned nothing for what was asked."
     ),
     "input_schema": {
         "type": "object",
         "properties": {
             "layout": {"type": "string", "enum": list(LAYOUTS)},
-            "headline": {"type": "string", "description": "One short line that answers the question."},
-            "body": {"type": "string"},
+            "headline": {"type": "string", "description": _HEADLINE_DESC},
+            "body": {"type": "string", "description": _BODY_DESC},
             "kpis": {"type": "array", "items": _KPI_SCHEMA},
             "table": _TABLE_SCHEMA,
             "sections": {
@@ -171,8 +178,8 @@ SUBMIT_ANSWER_TOOL: dict[str, Any] = {
                     "type": "object",
                     "properties": {
                         "title": {"type": "string"},
-                        "headline": {"type": "string"},
-                        "body": {"type": "string"},
+                        "headline": {"type": "string", "description": _HEADLINE_DESC},
+                        "body": {"type": "string", "description": _BODY_DESC},
                         "kpis": {"type": "array", "items": _KPI_SCHEMA},
                         "table": _TABLE_SCHEMA,
                     },

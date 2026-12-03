@@ -114,12 +114,19 @@ def test_plan_fetch_explain_renders_from_evidence(tmp_path: Path) -> None:
 
 
 def test_several_planned_calls_all_fetch_and_extra_calls_are_dropped(tmp_path: Path) -> None:
-    calls = [("core_equipment_stock", {})] * 8
+    calls = [("core_studhub_lots", {"perPage": n}) for n in range(1, 9)]
     h = Harness(tmp_path, [plan(*calls), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("stock eight times")
+    h.data.routes["/api/v1/studhub/lots"] = {"data": [], "meta": {"total": 0}}
+    result = h.ask("lots eight ways")
     assert len(h.data.requests) == 6 and len(result.tools_called) == 6
-    assert "core_equipment_stock#6" in h.explain_prompt() and "core_equipment_stock#7" not in h.explain_prompt()
+    assert "core_studhub_lots#6" in h.explain_prompt() and "core_studhub_lots#7" not in h.explain_prompt()
+
+
+def test_the_same_call_twice_in_one_plan_runs_once(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [plan(*[("core_equipment_stock", {})] * 3), msg(submit())])
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    result = h.ask("stock stock stock")
+    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
 
 
 def test_planned_unoffered_tool_never_runs(tmp_path: Path) -> None:
@@ -168,7 +175,7 @@ def test_source_down_still_answers(tmp_path: Path) -> None:
     assert result.outcome == "no_data" and "Heading data is unavailable" in result.text
 
 
-def test_fetch_more_is_honoured_once(tmp_path: Path) -> None:
+def test_fetch_more_stops_at_the_fetch_limit(tmp_path: Path) -> None:
     replies = [
         plan(("core_equipment_stock", {})),
         msg(more("toolu_m1", "the open builds")),
@@ -176,7 +183,7 @@ def test_fetch_more_is_honoured_once(tmp_path: Path) -> None:
         msg(more("toolu_m2", "the open repairs")),
         msg(submit()),
     ]
-    h = Harness(tmp_path, replies)
+    h = Harness(tmp_path, replies, claude_max_fetches=1)
     h.data.routes["/api/v1/equipment/stock"] = STOCK
     h.data.routes["/api/v1/equipment/builds"] = {"data": [{"ref": "B1"}], "meta": {"total": 1}}
     result = h.ask("stock and builds?")
@@ -420,3 +427,92 @@ def test_a_dots_only_path_value_is_refused_before_any_request(tmp_path: Path, va
     h.ask("lot ..?")
     assert h.data.requests == []
     assert "core_studhub_lot" in h.explain_prompt() and "[error]" in h.explain_prompt()
+
+
+# --- following a trail (several fetch_more rounds) ----------------------------------------
+
+REPAIRS = {"data": [{"ref": "EREP-242", "customer": "SHILO"}], "meta": {"total": 1}}
+BUILDS = {"data": [{"ref": "B1"}], "meta": {"total": 1}}
+
+
+def _trail_harness(tmp_path: Path, replies: list[Any], **settings: Any) -> Harness:
+    h = Harness(tmp_path, replies, **settings)
+    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    h.data.routes["/api/v1/equipment/builds"] = BUILDS
+    h.data.routes["/api/v1/equipment/repairs"] = REPAIRS
+    h.data.routes["/api/v1/heading/headers"] = {"data": [{"name": "NATIONAL_3"}], "meta": {"total": 1}}
+    return h
+
+
+def test_three_fetches_follow_a_trail_and_a_fourth_is_refused(tmp_path: Path) -> None:
+    replies = [
+        plan(("core_equipment_stock", {})),
+        msg(more("toolu_m1", "the open builds")),
+        plan(("core_equipment_builds", {})),
+        msg(more("toolu_m2", "the repairs for build B1")),
+        plan(("core_equipment_repairs", {})),
+        msg(more("toolu_m3", "the header running it")),
+        plan(("core_heading_headers", {})),
+        msg(more("toolu_m4", "one more thing")),
+        msg(submit()),
+    ]
+    h = _trail_harness(tmp_path, replies)
+    result = h.ask("follow the trail")
+    assert result.tools_called == [
+        "core_equipment_stock",
+        "core_equipment_builds",
+        "core_equipment_repairs",
+        "core_heading_headers",
+    ]
+    replan = str(h.claude.requests[4]["messages"][0]["content"])
+    assert "Still missing: the repairs for build B1" in replan and "- core_equipment_builds {}" in replan
+    refused = h.last_results(8)[0]
+    assert refused["is_error"] is True and "no more" in refused["content"]
+    line = h.log_lines()[-1]
+    assert line["fetches"] == 3
+    assert line["trail"] == [
+        ["core_equipment_stock"],
+        ["core_equipment_builds"],
+        ["core_equipment_repairs"],
+        ["core_heading_headers"],
+    ]
+
+
+def test_fetch_results_get_cache_markers_on_the_first_two_rounds_only(tmp_path: Path) -> None:
+    replies = [
+        plan(("core_equipment_stock", {})),
+        msg(more("toolu_m1", "builds")),
+        plan(("core_equipment_builds", {})),
+        msg(more("toolu_m2", "repairs")),
+        plan(("core_equipment_repairs", {})),
+        msg(more("toolu_m3", "headers")),
+        plan(("core_heading_headers", {})),
+        msg(submit()),
+    ]
+    h = _trail_harness(tmp_path, replies)
+    h.ask("follow the trail")
+    final = [r for r in h.claude.requests if r["model"] == "claude-sonnet-5-5"][-1]["messages"]
+    marked = [
+        i
+        for i, m in enumerate(final)
+        if m["role"] == "user" and isinstance(m["content"], list) and any("cache_control" in b for b in m["content"])
+    ]
+    assert marked == [2, 4]  # the first two fetch_more results; the first message and the third result are not
+    assert all("cache_control" not in str(m["content"]) for m in final[:1])
+
+
+def test_fetch_more_is_refused_near_the_spend_limit(tmp_path: Path) -> None:
+    replies = [plan(("core_equipment_stock", {})), msg(more("toolu_m1", "builds")), msg(submit())]
+    # plan + one Sonnet round cost ~0.32 cents: past two-thirds of 0.4 cents, under the hard stop
+    h = _trail_harness(tmp_path, replies, question_max_dollars=0.004)
+    result = h.ask("stock then builds")
+    refused = h.last_results(2)[0]
+    assert refused["is_error"] is True and "close to its time or spend limit" in refused["content"]
+    assert result.tools_called == ["core_equipment_stock"]
+
+
+def test_the_hard_limit_stops_the_question(tmp_path: Path) -> None:
+    replies = [plan(("core_equipment_stock", {})), msg(submit())]
+    h = _trail_harness(tmp_path, replies, question_max_dollars=0.0001)
+    result = h.ask("stock")
+    assert result.outcome == "error" and "took too long" in result.text

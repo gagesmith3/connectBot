@@ -14,6 +14,8 @@ _ENV_KEYS = [
     "CONNECTBOT_INTERNAL_API_TOKEN",
     "ENABLE_NOTIFICATION_BRIDGE",
     "SALES_ACCESS_USERS",
+    "SIGN_URL",
+    "SIGN_MAX_BRIGHTNESS_PERCENT",
     "SLACK_NOTIFY_CHANNEL_DEFAULT",
     "SLACK_NOTIFY_CHANNEL_HEADING",
     "ANTHROPIC_API_KEY",
@@ -82,8 +84,10 @@ def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
     assert settings.planner_model == "claude-haiku-5-5"
     assert settings.claude_model == "claude-sonnet-5-5"
     assert settings.claude_effort == "low"
-    assert settings.claude_max_rounds == 4
-    assert settings.claude_deadline_seconds == 60.0
+    assert settings.claude_max_rounds == 6
+    assert settings.claude_deadline_seconds == 30.0
+    assert settings.claude_max_fetches == 3
+    assert settings.question_max_dollars == 0.10
     assert settings.core_base_url == "http://127.0.0.1:9090/api/v1"
     assert settings.core_api_key == ""
     assert settings.data_timeout_seconds == 15.0

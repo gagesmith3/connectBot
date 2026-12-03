@@ -42,7 +42,7 @@ QUOTE_COSTS = (
     "toolingCost",
     "trimmingCost",
     "finishingCost",
-    "markupPercent",
+    "marginPercent",
 )
 
 EXCLUDED = {
@@ -71,6 +71,7 @@ EXCLUDED = {
     "/orders/quotes/rates",
     "/orders/pallets/{id}/candidates",
     "/orders/pallets/lot-check",
+    "/orders/ship-order-candidates",
     "/heading/tv",
 }
 
@@ -183,3 +184,10 @@ def test_exclusions_match_the_table(catalog: tuple) -> None:
     _, excluded = catalog
     assert {x.path for x in excluded} == EXCLUDED
     assert len(excluded) == len(EXCLUDED)
+
+
+def test_lot_lead_time_is_called_an_estimate(catalog: tuple) -> None:
+    entries, _ = catalog
+    entry = entries["core_studhub_lot_lead_time"]
+    assert "estimate" in entry.notes and "never a promise" in entry.notes
+    assert "Needed date is typed" in entry.not_for

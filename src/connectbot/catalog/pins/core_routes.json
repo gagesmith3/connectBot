@@ -1,380 +1,407 @@
 {
- "/equipment/build-needs": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/builds": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/builds/{ref}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/builds/{ref}/lines/{lineId}/candidates": {
-  "allowed": null,
-  "permission": "equipment_build_edit"
- },
- "/equipment/builds/{ref}/lines/{lineId}/next-serial": {
-  "allowed": null,
-  "permission": "equipment_build_edit"
- },
- "/equipment/builds/{ref}/shipments": {
-  "allowed": null,
-  "permission": "equipment_build_edit"
- },
- "/equipment/config": {
-  "allowed": null,
-  "permission": "manage_equipment"
- },
- "/equipment/parts": {
-  "allowed": [
-   "q"
-  ],
-  "permission": "equipment_repair_edit"
- },
- "/equipment/repairs": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/repairs/{ref}/pictures": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/serials": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/serials/next": {
-  "allowed": null,
-  "permission": "equipment_create"
- },
- "/equipment/serials/{serial}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/equipment/stock": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/heading/headers": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/heading/headers/{id}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/heading/ondeck": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/heading/planning": {
-  "allowed": [
-   "date"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/heading/tv": {
-  "allowed": [],
-  "permission": "Permissions::PUBLIC_ACCESS"
- },
- "/health": {
-  "allowed": null,
-  "permission": "Permissions::PUBLIC_ACCESS"
- },
- "/livewire/cert-lots": {
-  "allowed": [
-   "lots"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/cert-uploads": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/cert-uploads/file": {
-  "allowed": [
-   "name"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/cert-uploads/target": {
-  "allowed": [
-   "file",
-   "heat",
-   "wireDia",
-   "materialCode"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/certs": {
-  "allowed": [
-   "heat"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/certs/{id}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/certs/{id}/documents": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/certs/{id}/documents/file": {
-  "allowed": [
-   "name",
-   "folder"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/demand": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/heats": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/spool-mounts": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/spools": {
-  "allowed": [
-   "heat",
-   "isEmpty",
-   "location",
-   "materialCode",
-   "owner",
-   "page",
-   "perPage",
-   "q",
-   "sort",
-   "vendor",
-   "wireDia"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/spools/{id}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/spools/{id}/adjustments": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/livewire/usage": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/me/drawer": {
-  "allowed": null,
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/me/tickets/count": {
-  "allowed": null,
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/orders/customer": {
-  "allowed": [
-   "name"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/orders/customers": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/orders/open": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/orders/order": {
-  "allowed": [
-   "number"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/orders/pallets": {
-  "allowed": [
-   "status",
-   "customerId",
-   "sage"
-  ],
-  "permission": "@authenticated"
- },
- "/orders/pallets/lot-check": {
-  "allowed": [
-   "lot",
-   "itemId"
-  ],
-  "permission": "@authenticated"
- },
- "/orders/pallets/{id}": {
-  "allowed": [],
-  "permission": "@authenticated"
- },
- "/orders/pallets/{id}/candidates": {
-  "allowed": [],
-  "permission": "@authenticated"
- },
- "/orders/quotes": {
-  "allowed": [],
-  "permission": "orders_quote_manage"
- },
- "/orders/quotes/pricing": {
-  "allowed": [
-   "part",
-   "quantity",
-   "plate",
-   "pass",
-   "clean",
-   "trim",
-   "tariff",
-   "wpt",
-   "materialRate",
-   "toolingRate",
-   "trimRate",
-   "markupPercent",
-   "unitPrice",
-   "runRate",
-   "setupHours",
-   "directLaborCost",
-   "indirectRate",
-   "elecRate",
-   "gasRate",
-   "platingLotCharge",
-   "platingRate",
-   "passRate",
-   "cleaningRate"
-  ],
-  "permission": "orders_quote_manage"
- },
- "/orders/quotes/rates": {
-  "allowed": null,
-  "permission": "orders_quote_rates"
- },
- "/orders/quotes/{id}": {
-  "allowed": [],
-  "permission": "orders_quote_manage"
- },
- "/platform/groups": {
-  "allowed": null,
-  "permission": "manage_groups"
- },
- "/platform/groups/{type}/{group}/members": {
-  "allowed": null,
-  "permission": "manage_groups"
- },
- "/platform/permissions": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/roles": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/roles/{roleName}/permissions": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/users": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/users/{login}": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/users/{login}/permissions": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/platform/users/{login}/roles": {
-  "allowed": null,
-  "permission": "manage_roles"
- },
- "/ready": {
-  "allowed": null,
-  "permission": "Permissions::PUBLIC_ACCESS"
- },
- "/search": {
-  "allowed": [
-   "limit",
-   "q"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/coldheaded/items": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/coldheaded/matches": {
-  "allowed": [
-   "partId"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/customers": {
-  "allowed": [
-   "q",
-   "limit"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/inventory": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/lot-backlog": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/lot-dwells": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/lots": {
-  "allowed": [
-   "customer",
-   "header",
-   "heat",
-   "page",
-   "partId",
-   "perPage",
-   "pfs",
-   "priority",
-   "q",
-   "sort",
-   "status",
-   "step"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/lots/{lot}": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/lots/{lot}/adjustments": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/parts": {
-  "allowed": [
-   "q",
-   "id",
-   "limit"
-  ],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/sellable-parts": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- },
- "/studhub/trim-backlog": {
-  "allowed": [],
-  "permission": "Permissions::AUTHENTICATED"
- }
+  "/equipment/build-needs": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/builds": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/builds/{ref}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/builds/{ref}/lines/{lineId}/candidates": {
+    "allowed": null,
+    "permission": "equipment_build_edit"
+  },
+  "/equipment/builds/{ref}/lines/{lineId}/next-serial": {
+    "allowed": null,
+    "permission": "equipment_build_edit"
+  },
+  "/equipment/builds/{ref}/shipments": {
+    "allowed": null,
+    "permission": "equipment_build_edit"
+  },
+  "/equipment/config": {
+    "allowed": null,
+    "permission": "manage_equipment"
+  },
+  "/equipment/parts": {
+    "allowed": [
+      "q"
+    ],
+    "permission": "equipment_repair_edit"
+  },
+  "/equipment/repairs": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/repairs/{ref}/pictures": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/serials": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/serials/next": {
+    "allowed": null,
+    "permission": "equipment_create"
+  },
+  "/equipment/serials/{serial}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/equipment/stock": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/heading/headers": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/heading/headers/{id}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/heading/ondeck": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/heading/planning": {
+    "allowed": [
+      "date"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/heading/tv": {
+    "allowed": [],
+    "permission": "Permissions::PUBLIC_ACCESS"
+  },
+  "/health": {
+    "allowed": null,
+    "permission": "Permissions::PUBLIC_ACCESS"
+  },
+  "/livewire/cert-lots": {
+    "allowed": [
+      "lots"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/cert-uploads": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/cert-uploads/file": {
+    "allowed": [
+      "name"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/cert-uploads/target": {
+    "allowed": [
+      "file",
+      "heat",
+      "wireDia",
+      "materialCode"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/certs": {
+    "allowed": [
+      "heat"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/certs/{id}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/certs/{id}/documents": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/certs/{id}/documents/file": {
+    "allowed": [
+      "name",
+      "folder"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/demand": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/heats": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/spool-mounts": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/spools": {
+    "allowed": [
+      "heat",
+      "isEmpty",
+      "location",
+      "materialCode",
+      "owner",
+      "page",
+      "perPage",
+      "q",
+      "sort",
+      "vendor",
+      "wireDia"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/spools/{id}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/spools/{id}/adjustments": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/livewire/usage": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/me/drawer": {
+    "allowed": null,
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/me/tickets/count": {
+    "allowed": null,
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/customer": {
+    "allowed": [
+      "name"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/customers": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/items": {
+    "allowed": [
+      "itemId",
+      "orders"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/open": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/order": {
+    "allowed": [
+      "number"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/orders/pallets": {
+    "allowed": [
+      "status",
+      "customerId",
+      "sage"
+    ],
+    "permission": "@authenticated"
+  },
+  "/orders/pallets/lot-check": {
+    "allowed": [
+      "lot",
+      "itemId"
+    ],
+    "permission": "@authenticated"
+  },
+  "/orders/pallets/{id}": {
+    "allowed": [],
+    "permission": "@authenticated"
+  },
+  "/orders/pallets/{id}/candidates": {
+    "allowed": [],
+    "permission": "@authenticated"
+  },
+  "/orders/quotes": {
+    "allowed": [],
+    "permission": "orders_quote_manage"
+  },
+  "/orders/quotes/pricing": {
+    "allowed": [
+      "part",
+      "quantity",
+      "plate",
+      "pass",
+      "clean",
+      "trim",
+      "tariff",
+      "wpt",
+      "materialRate",
+      "toolingRate",
+      "trimRate",
+      "marginPercent",
+      "unitPrice",
+      "runRate",
+      "setupHours",
+      "directLaborCost",
+      "indirectRate",
+      "elecRate",
+      "gasRate",
+      "platingLotCharge",
+      "platingRate",
+      "passRate",
+      "cleaningRate"
+    ],
+    "permission": "orders_quote_manage"
+  },
+  "/orders/quotes/rates": {
+    "allowed": null,
+    "permission": "orders_quote_rates"
+  },
+  "/orders/quotes/{id}": {
+    "allowed": [],
+    "permission": "orders_quote_manage"
+  },
+  "/orders/ship-order-candidates": {
+    "allowed": [
+      "order"
+    ],
+    "permission": "@authenticated"
+  },
+  "/orders/ship-orders": {
+    "allowed": [
+      "order"
+    ],
+    "permission": "@authenticated"
+  },
+  "/orders/ship-orders/{id}": {
+    "allowed": [],
+    "permission": "@authenticated"
+  },
+  "/platform/groups": {
+    "allowed": null,
+    "permission": "manage_groups"
+  },
+  "/platform/groups/{type}/{group}/members": {
+    "allowed": null,
+    "permission": "manage_groups"
+  },
+  "/platform/permissions": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/roles": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/roles/{roleName}/permissions": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/users": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/users/{login}": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/users/{login}/permissions": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/platform/users/{login}/roles": {
+    "allowed": null,
+    "permission": "manage_roles"
+  },
+  "/ready": {
+    "allowed": null,
+    "permission": "Permissions::PUBLIC_ACCESS"
+  },
+  "/search": {
+    "allowed": [
+      "limit",
+      "q"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/coldheaded/items": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/coldheaded/matches": {
+    "allowed": [
+      "partId"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/customers": {
+    "allowed": [
+      "q",
+      "limit"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/inventory": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lot-backlog": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lot-dwells": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lots": {
+    "allowed": [
+      "customer",
+      "header",
+      "heat",
+      "page",
+      "partId",
+      "perPage",
+      "pfs",
+      "priority",
+      "q",
+      "sort",
+      "status",
+      "step"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lots/{lot}": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lots/{lot}/adjustments": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/lots/{lot}/lead-time": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/parts": {
+    "allowed": [
+      "q",
+      "id",
+      "limit"
+    ],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/sellable-parts": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  },
+  "/studhub/trim-backlog": {
+    "allowed": [],
+    "permission": "Permissions::AUTHENTICATED"
+  }
 }

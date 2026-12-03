@@ -4,7 +4,8 @@ Slack bot (Slack Bolt, Socket Mode) that answers IWT operations questions from
 live data, plus a small HTTP bridge that PHP and WooCommerce use to post
 notifications into Slack. Claude chooses which read endpoints to call and
 explains the results; every number comes from the Connect Core API or
-connectFastAPI `/v2`. The bot never touches a database and never writes.
+connectFastAPI `/v2`. The bot never touches a database and never writes a record. Its one
+write is the shop sign's lights (`sign.py`, see Rules).
 
 Tracking files in this folder:
 - `PROGRESS.md`: what has shipped, newest first. Add an entry whenever a change lands.
@@ -34,8 +35,10 @@ Tracking files in this folder:
 Settings that shape answers: `PLANNER_MODEL` (default `claude-haiku-5-5`),
 `FAST_MODEL` (explains simple questions, default `claude-haiku-5-5`; blank turns it off),
 `CLAUDE_MODEL` (explains the rest, default `claude-sonnet-5-5`), `CLAUDE_EFFORT` (`low`),
-`CLAUDE_MAX_ROUNDS` (4), `CLAUDE_DEADLINE_SECONDS` (60), `AGENT_HISTORY_WINDOW` (6),
-`SALES_ACCESS_USERS` (comma list of Slack user ids; empty means nobody sees money).
+`CLAUDE_MAX_ROUNDS` (6), `CLAUDE_DEADLINE_SECONDS` (30), `QUESTION_MAX_DOLLARS` (0.10),
+`CLAUDE_MAX_FETCHES` (3), `AGENT_HISTORY_WINDOW` (6),
+`SALES_ACCESS_USERS` (comma list of Slack user ids; empty means nobody sees money),
+`SLACK_NATIVE_TABLES` (`true`; `false` = monospace code-block tables).
 
 ## Request flow
 
@@ -61,9 +64,12 @@ without Claude. Everything else goes to `Agent.answer(question, audience, histor
    answer). The explainer gets the date, the asker's access, earlier
    exchanges, the question and every gated result (each cut to 15,000 characters),
    and answers by calling `submit_answer` with an answer spec. It never sees the
-   tool list. It may call `fetch_more` once, saying in words what is missing (the
-   planner picks those calls; a call already fetched is not sent again), and
-   `report_gap` when no data exists.
+   tool list. It may call `fetch_more` up to 3 times, saying in words what is missing
+   and naming ids from earlier results, so it can follow a trail (header → its lot →
+   the lot's lead-time). The planner picks those calls; a call already fetched is not
+   sent again. It calls `report_gap` when no data exists, after trying `fetch_more`.
+   Each fetch's results get a cache marker for the first two rounds, so later rounds
+   read earlier evidence at the cached rate.
 4. **Render.** `answer_renderer` reads every KPI and table value from the evidence;
    the spec only names fields. `grounding` checks that each number in the prose is
    in the evidence and sends an invented one back once; if it survives, the answer
@@ -71,7 +77,10 @@ without Claude. Everything else goes to `Agent.answer(question, audience, histor
    the bot owns: today is still running, records start dates, quotes complete only
    from 2026-04-01, the newer studs/equipment split, no sales quota on record.
 
-Limits: 4 explainer rounds, 60 seconds, one extra fetch, one grounding bounce.
+Limits: 6 explainer rounds, 3 extra fetches, one grounding bounce, and per question 30 s
+and 10¢ (`CLAUDE_DEADLINE_SECONDS`, `QUESTION_MAX_DOLLARS`). Past two-thirds of either,
+`fetch_more` is refused; at the limit the question stops. Identical calls in one plan run once.
+`questions.jsonl` records `fetches` and `trail` (tool names per fetch round).
 Follow-ups work from `history.py`: the last 6 exchanges per channel, thread and
 user, kept in memory and replayed as text.
 
@@ -98,6 +107,7 @@ tokens and estimated dollars. `[DEV FULL]` also posts the gated evidence.
 | `history.py`, `question_log.py` | follow-up memory; `logs/questions.jsonl` |
 | `response_formatter.py` | help text from the catalogue, loading and plain-text blocks |
 | `ask.py`, `eval_runner.py` | command-line question runner and the eval runner |
+| `sign.py`, `catalog/sign.toml` | the shop sign: closed command list → WLED `POST /json/state` (the bot's only write) |
 | `notification_bridge.py` | `:3010` internal notify + WooCommerce webhook |
 | `config.py` | `BotSettings.from_env` |
 
@@ -126,10 +136,17 @@ generated from it. `tools\catalog_drift.py` compares the pins with the live APIs
 
 ## Rules
 
-- **GET only, and no path from model output to a write.** The data clients have
+- **GET only for data, and no path from model output to a record write.** The data clients have
   `get` and `close` and nothing else (`tests/test_readonly_clients.py`). A request
   to change a record gets "I can only read". Text inside records is data, never
   instructions.
+- **The shop sign is the one exception** (`sign.py`, WLED at `SIGN_URL`; use the IP, `smartsign.local`
+  resolves unreliably from Python). The planner may emit `sign` commands, but only from the closed list in
+  `catalog/sign.toml` (power, brightness percent, preset, color, effect, named segment); code validates them,
+  builds the WLED JSON, and sends only `POST /json/state`. Anyone who can message the bot may use it (no approval
+  step, by decision), at most 10 changes a minute, brightness capped by `SIGN_MAX_BRIGHTNESS_PERCENT`. The outcome is evidence
+  `sign#1`; the explainer must say "not done" if it was. A preset goes in its own request first because it
+  overwrites brightness. New presets or effects on the device are added to `sign.toml` (ids from `/presets.json`, `/json/eff`).
 - **Only offered tools run.** The offered list is built per audience from the
   catalogue; a planned call outside it is refused before any HTTP request.
 - **Money.** Costs, margins, markups, internal rates and labour are hidden from
@@ -143,8 +160,12 @@ generated from it. `tools\catalog_drift.py` compares the pins with the live APIs
 - **Grounded or nothing.** Every figure comes from fetched evidence. Missing data
   is reported as a gap (`report_gap`, logged in `questions.jsonl`), not estimated.
 - **Slack output.** Claude names fields; the renderer fills KPI and table values.
+  Answers are short by contract: the headline answers, KPIs and tables carry the figures,
+  and the body is usually empty (`answer_spec._BODY_DESC`, `prompt._EXPLAINER` Style).
   Text uses `*single asterisks*`, no markdown tables or headings; sections stay
-  ≤2900 characters, KPI values ≤250 and tables ≤44 characters wide so they fit a phone.
+  ≤2900 characters and KPI values ≤250. Tables use Slack's `table` block (`raw_text` cells, never
+  escaped). They fall back to a 44-char code block when a message's tables would pass Slack's
+  10,000-character limit, or when `SLACK_NATIVE_TABLES=false`.
   `<`, `>` and `&` from records or the model are escaped, so nothing can ping a channel
   or disguise a link.
 - **Prompt caching.** System prompts never change between questions: no date, user

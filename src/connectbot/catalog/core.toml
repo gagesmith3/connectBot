@@ -104,7 +104,7 @@ path = "/studhub/lots"
 group = "Studhub"
 answers = "Manufacturing lots with part (size, length, material, flange, thread), customer, quantity, count made, current step, priority and dates. Backlog breakdowns by stud size, material, length or customer are worked out from these records."
 not_for = "One lot: use core_studhub_lot. The backlog total: use core_studhub_lot_backlog."
-notes = "Live. Pages of at most 200 (page, perPage); meta.total is the full count. step = heading | threading | plating | trimming | rollSort | cleaning | packing | none. sort = lot | partId | quantity | customer | status | priority | createdAt | neededAt | completedAt (prefix - for descending)."
+notes = "Live. Pages of at most 200 (page, perPage); meta.total is the full count. Open lots are status PENDING (not started) plus PROCESSING (in work): two calls; there is no status \"open\". The backlog totals are core_studhub_lot_backlog. step = heading | threading | plating | trimming | rollSort | cleaning | packing | none. sort = lot | partId | quantity | customer | status | priority | createdAt | neededAt | completedAt (prefix - for descending)."
 rows = "data"
 params.q = "Free text (lot, part, customer)."
 params.customer = "Customer name."
@@ -113,8 +113,8 @@ params.heat = "Wire heat number."
 params.partId = "Part id."
 params.pfs = "Pre-finish sort flag."
 params.priority = "Priority."
-params.status = "Lot status."
-params.step = "Current step: heading, threading, plating, trimming, rollSort, cleaning, packing or none."
+params.status = { type = "string", enum = ["PENDING", "PROCESSING", "COMPLETED", "CANCELLED"], description = "Lot status." }
+params.step = { type = "string", enum = ["heading", "threading", "plating", "trimming", "rollSort", "cleaning", "packing", "none"], description = "Current step." }
 params.sort = "Sort field (prefix - for descending)."
 params.page = { type = "integer", description = "Page number, from 1." }
 params.perPage = { type = "integer", description = "Rows per page, 1 to 200." }
@@ -138,6 +138,17 @@ group = "Studhub"
 answers = "One lot's count adjustments and step history: who changed what, when."
 not_for = "The lot's current state: use core_studhub_lot."
 notes = "Live."
+sample_from = { tool = "core_studhub_lots", field = "data[0].lot", param = "lot" }
+params.lot = "The lot number."
+
+[[entry]]
+name = "core_studhub_lot_lead_time"
+source = "core"
+path = "/studhub/lots/{lot}/lead-time"
+group = "Studhub"
+answers = "When one lot should be ready (reach packing): an estimated date range and the weeks it spans, with the studs ahead of it at heading and the steps still to come."
+not_for = "The lot's current state or step: use core_studhub_lot. Its Needed date is typed by people, not this estimate."
+notes = "An estimate worked out on each request (heading queue maths plus flat days per later step, set conservatively), never a promise; say 'estimated'. status tells whether the dates are an estimate, the lot is already at packing, cancelled, or cannot be estimated (dates null)."
 sample_from = { tool = "core_studhub_lots", field = "data[0].lot", param = "lot" }
 params.lot = "The lot number."
 
@@ -432,10 +443,16 @@ name = "core_orders_open"
 source = "core"
 path = "/orders/open"
 group = "Orders"
-answers = "Open Sage sales orders right now with customer, lines, quantity ordered, shipped and outstanding (no dollars)."
+answers = "Open Sage sales orders right now with customer, lines, quantity ordered, shipped and outstanding, and the bucket each is filed in (To do, Production, Release or Review) (no dollars)."
 not_for = "Sales dollars or booked orders in a range: use v2_sales_orders. One order: use core_orders_order."
-notes = "Live; meta.lastSyncedAt is when Sage was last read."
+notes = "Live; meta.lastSyncedAt is when Sage was last read. Every order open in Sage is listed as open; the bucket is where the shipping team filed it by hand, not a status."
 rows = "data"
+# Notes and the reasons for a bucket are free text typed by staff: the bot does not read them.
+hidden = [
+  "data[].notes",
+  "data[].customerNote",
+  "data[].bucketReason",
+]
 
 [[entry]]
 name = "core_orders_customers"
@@ -452,11 +469,19 @@ name = "core_orders_customer"
 source = "core"
 path = "/orders/customer"
 group = "Orders"
-answers = "One Sage customer by name: their accounts and open orders."
+answers = "One Sage customer by name: their accounts and open orders, each with the bucket it is filed in."
 not_for = "All customers: use core_orders_customers."
 sample_from = { tool = "core_orders_open", field = "data[0].customerName", param = "name" }
 restricted = ["quotes"]  # quote numbers, parts and sell totals: sales list in a DM only
 open = ["totals"]  # order counts and quantities
+# Notes and the reasons for a bucket are free text typed by staff: the bot does not read them.
+hidden = [
+  "orders[].notes",
+  "orders[].customerNote",
+  "orders[].bucketReason",
+  "specialInstructions",
+  "shippingNote",
+]
 params.name = "The customer name."
 
 [[entry]]
@@ -464,10 +489,50 @@ name = "core_orders_order"
 source = "core"
 path = "/orders/order"
 group = "Orders"
-answers = "One Sage order by number: customer, PO, lines, quantity ordered, shipped and outstanding (no dollars)."
+answers = "One Sage order by number: customer, PO, lines, quantity ordered, shipped and outstanding, and the bucket it is filed in (no dollars)."
 not_for = "The order's dollars: use v2_sales_lines with orderNumber."
 sample_from = { tool = "core_orders_open", field = "data[0].orderNumber", param = "number" }
+# Notes, the reasons for a bucket and its history are free text typed by staff: the bot does not read them.
+hidden = ["notes", "customerNote", "bucketReason", "bucketHistory", "specialInstructions", "shippingNote"]
 params.number = "The order number."
+
+[[entry]]
+name = "core_orders_items"
+source = "core"
+path = "/orders/items"
+group = "Orders"
+answers = "Open Sage orders added up by part: quantity ordered, shipped and still to ship for each part, what is on hand and whether stock covers it (no dollars): 'how many 2-CDS200005 are on order', 'which parts are short for open orders'."
+not_for = "The orders themselves, by customer or bucket: use core_orders_open. One order: use core_orders_order."
+notes = "Live. One row per part across every open order. Pass itemId when the question names parts: without it every part with open demand comes back."
+rows = "data"
+params.itemId = "One part id, or several separated by commas (100 at most)."
+
+[[entry]]
+name = "core_orders_shipments"
+source = "core"
+path = "/orders/ship-orders"
+group = "Orders"
+answers = "Box shipments made against one Sage order: shipment number, when and by whom it shipped, pieces and boxes, lots, UPS tracking numbers, and whether it is invoiced in Sage (the invoice number, or pending or refused) (no dollars): 'has order 200088 shipped', 'tracking for order 199865', 'was 200088-1 invoiced'."
+not_for = "Pallet shipments: use core_orders_pallets. What is still to ship on the order: use core_orders_order."
+notes = "Live. Needs the order number. status WAITING is shipped and to be invoiced; ENTERED is in Sage (sageInvoice.number is the invoice when Connect made it); VOID was cancelled and did not ship. Connect has recorded box shipments since 2026-11-23; an order with none listed may still have shipped before that."
+rows = "data"
+sample.order = "200088"
+# The note typed when a shipment is marked entered is free text from staff: the bot does not read it.
+hidden = ["data[].enteredNote"]
+params.order = "The Sage order number."
+
+[[entry]]
+name = "core_orders_shipment"
+source = "core"
+path = "/orders/ship-orders/{id}"
+group = "Orders"
+answers = "One box shipment by its id: what core_orders_shipments gives for it, plus its history (who completed, invoiced, entered or voided it, and when)."
+not_for = "Finding an order's shipments: use core_orders_shipments first, which gives each shipment's shipOrderId."
+notes = "Live. status and sageInvoice mean what they do in core_orders_shipments."
+sample.id = "15"
+# Free text from staff, and the detail of each history event (it carries that text): the bot does not read them.
+hidden = ["enteredNote", "events[].detail"]
+params.id = "The shipment's id: shipOrderId from core_orders_shipments."
 
 [[entry]]
 name = "core_orders_pallets"
@@ -511,7 +576,7 @@ hidden = [
   "data[].lines[].toolingCost",
   "data[].lines[].trimmingCost",
   "data[].lines[].finishingCost",
-  "data[].lines[].markupPercent",
+  "data[].lines[].marginPercent",
   "data[].lines[].inputs.overrides",
   "data[].lines[].rates",
 ]
@@ -535,7 +600,7 @@ hidden = [
   "lines[].toolingCost",
   "lines[].trimmingCost",
   "lines[].finishingCost",
-  "lines[].markupPercent",
+  "lines[].marginPercent",
   "lines[].inputs.overrides",
   "lines[].rates",
 ]
@@ -560,7 +625,7 @@ hidden = [
   "pricing.finishing",
   "pricing.labor",
   "pricing.marginAmount",
-  "pricing.markupPercent",
+  "pricing.marginPercent",
   "pricing.material",
   "pricing.rates",
   "pricing.tooling",

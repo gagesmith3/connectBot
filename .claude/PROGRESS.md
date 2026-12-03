@@ -5,6 +5,58 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-11-23: box shipments and open demand by part
+- Three Core GETs catalogued (user's call, from the Connect session that built invoicing a shipment):
+  `core_orders_shipments` (`/orders/ship-orders?order=`: shipments on one order, lots, UPS tracking, whether it is
+  invoiced in Sage), `core_orders_shipment` (`/orders/ship-orders/{id}`, with its history) and `core_orders_items`
+  (`/orders/items`: open orders added up by part, `itemId` filter). `/orders/ship-order-candidates` is excluded
+  (shipping workflow helper).
+- No dollars reach the bot's key on these: the invoice total and UPS's freight charge need `orders_view_prices`.
+  Hidden: `enteredNote` and each history event's `detail` (free text from staff).
+- Pins: only the four routes and the three new shapes were written. The drift check still lists 125 older
+  differences on other entries (pallet, heading on-deck, quote shapes: lists that were empty in live data);
+  they were left as they were.
+- Checked: `python -m src.connectbot.ask "has order 200088 shipped, and what is the tracking number?"` answered
+  from `core_orders_shipments`. Three eval rows added (`orders-shipments-*`, `orders-items-on-order`), not yet run.
+
+## 2026-11-18: the bot can follow a trail (Build 2)
+- Design: `docs/superpowers/specs/2026-11-18-connectbot-call-chaining-design.md`. A drift check showed every Core
+  GET was already catalogued or excluded on purpose, so the gain came from chaining, not new endpoints.
+- `fetch_more` now runs up to 3 times (`CLAUDE_MAX_FETCHES`), naming ids from earlier results. Per question:
+  30 s and 10¢ hard limits (`CLAUDE_DEADLINE_SECONDS`, `QUESTION_MAX_DOLLARS`), with fetches refused past two-thirds
+  of either. Rounds 4 → 6. Identical calls in one plan run once. The first two fetch results are cached.
+  `questions.jsonl` has `fetches` and `trail`, the input for "plan the trail up front" later.
+- New entry `core_studhub_lot_lead_time` (an estimate, never a promise), lifted from `excluded.toml`.
+- Found on the live runs: the planner never sees parameter descriptions (only names, types, enums, notes). Lot
+  `status` was free text, so the planner sent `open`, Core returned 0 rows, and the bot said "no open lots".
+  `status`/`step` are enums now, and the notes say open = PENDING + PROCESSING. New explainer rules: a failed
+  guessed id or an empty filtered list means fetch_more, and fetch_more comes before any gap report.
+- Eval (`evals/runs/2026-11-18-chaining-4.md`): 8 rows (3 new trail rows), all pass, $0.157 total, 7.0 s average.
+  "When will the lot on NATIONAL_3 be ready?" follows header list → lot 12139 → lead-time in 8.6 s for 2¢,
+  with 48k tokens read from cache.
+
+## 2026-11-18: shorter answers and native Slack tables
+- Platform/Console review written to `.claude/PLATFORM_REVIEW.md`: what fits the bot and what doesn't, with doc links.
+  The items worth doing later went to IMPROVEMENTS.
+- Shorter answers: `submit_answer` `headline`/`body` now carry length rules (`answer_spec._HEADLINE_DESC`/`_BODY_DESC`;
+  the body is usually empty and never repeats a KPI or table figure), and the explainer style lines are explicit.
+  `questions.jsonl` logs `body_chars`. Eval on 8 rows, old vs new wording: answer text 1,841 → 983 chars (−47%),
+  every check passing both times, $0.120 → $0.097, 5.3 → 4.8 s per question (`evals/runs/2026-11-18-short-answers.md`).
+- Tables use Slack's `table` block (bold header, numbers right-aligned, cells `raw_text` so they aren't escaped).
+  If a message's tables would pass Slack's 10,000-character limit, the remaining tables fall back to the old 44-char
+  code block. `SLACK_NATIVE_TABLES=false` switches tables back to the code block everywhere. The owner checked the
+  layout on a phone before the build.
+
+## 2026-11-18: the bot can change the shop sign's lights
+- New `sign.py` + `catalog/sign.toml`: closed list of power / brightness / preset / color / effect commands for the
+  WLED ESP32 sign, planner emits them (`sign` field in the plan schema, only when `SIGN_URL` is set), code validates and
+  POSTs `/json/state`. Open to everyone (no allowlist, by decision), 10/min cap, `SIGN_MAX_BRIGHTNESS_PERCENT`. Data clients stay GET-only.
+- Live-tested against the real sign and restored it to Off (preset 4). Found by that test: a preset overwrites a
+  brightness sent in the same request, so presets are sent first, on their own. `smartsign.local` failed to resolve
+  from Python once in ~10 tries, so `.env` uses `http://192.168.1.175` (give the sign a DHCP reservation).
+- Bot restarted with it live; `ask.py "make the sign light blue at 30 percent brightness"` changed the real sign
+  correctly (then restored to Off). Not yet exercised from Slack, and no eval rows for the sign.
+
 ## 2026-11-17: orders pins follow the buckets-and-notes change
 - Pins for `core_orders_open`, `core_orders_order` and `core_orders_customer` re-read from 9090: added the bucket,
   coverage, ship-to/via/terms and line `lineGuid`/`bin` keys; removed `reviewReason`, `meta.needsReview`,

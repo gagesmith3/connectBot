@@ -34,6 +34,9 @@ or `v2_<context>_<thing>`.
       markups, rates, labour: nobody sees them), `restricted` (sales dollars, sell
       prices: sales list in a DM), or `open` (a count that only looks like money). An
       endpoint that is money throughout gets `audience = "sales"`. When unsure, hide it.
+      **A parameter value can leak money too:** sorting an open list by dollars reveals
+      the dollar order after the gate strips the amounts. List such values in
+      `sales_only = { sort = ["amount"] }`; the bot refuses them for non-sales askers.
 - [ ] **Left out on purpose?** A GET the bot should not read goes in `excluded.toml`
       with a reason; the coverage test fails on any pinned GET that is in neither file.
 - [ ] **Content test.** When the entry carries a rule that matters (a hidden cost, a
@@ -62,6 +65,18 @@ text are generated from the entry.
    outcome, the time per step and the dollars. Try 3 or more phrasings, a follow-up
    ("and yesterday?"), and a nearby question that should use a different tool.
 
+## The shop sign (`sign.py`, `catalog/sign.toml`)
+
+The one write the bot has; rules are in `.claude/CLAUDE.md` (Rules). Open to every asker by decision.
+
+- **New preset, effect, color or segment on the device:** add it to `catalog/sign.toml` (ids from
+  `GET <SIGN_URL>/presets.json` and `/json/eff`; `/json/state` lists segments), then restart. The planner's
+  prompt and schema are built from that file, so nothing else changes. Leave the device's Off preset out: "off" is `power`.
+- **Try it without Slack:** `python -m src.connectbot.ask "make the sign red" --user U1`, then read the state with
+  `GET <SIGN_URL>/json/state` and **put the sign back** (`POST /json/state {"ps":4,"bri":255}`) when done.
+- **`SIGN_URL` blank turns the whole feature off** (no `sign` field in the plan schema).
+- Tests: `tests/test_sign.py` (fake transport, never the real sign).
+
 ## Notification bridge (`notification_bridge.py`, :3010)
 
 - `POST /internal/slack/notify` with header `X-ConnectBot-Token` and body
@@ -81,7 +96,7 @@ after the money gate, and the spend.
 | What you see | Cause and fix |
 |---|---|
 | Wrong tool, or no tool | The planner chose from the index. Fix the entry's `answers` / `not_for` / `notes` so the right tool is the obvious one; a fact every question needs goes in `_FACTS` in `prompt.py`. |
-| Right tool, wrong parameters | The parameter description in the entry. A Core 400 lists the allowed parameters in the trace. |
+| Right tool, wrong parameters | The planner sees parameter **names, types and enums only**, never a parameter's description. Put allowed values in an `enum` (`params.x = { type = "string", enum = [...] }`) or in the entry's `notes`. A Core 400 lists the allowed parameters in the trace; a filter Core doesn't validate returns 0 rows instead (lot `status` did). |
 | Right call, wrong numbers | Call the API directly (key from `.env`, never printed) before blaming Claude; then it is a Core or compute bug. |
 | "I can't answer that" with a gap | Read the gap in `logs\questions.jsonl`: it names the missing data. That is an endpoint to build upstream. |
 | A figure labelled "could not be checked" | Claude wrote a number that is not in the evidence. Usually arithmetic the API should return ready-made. |

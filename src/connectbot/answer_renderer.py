@@ -13,7 +13,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from slack_sdk.models.blocks import Block, ContextBlock, DividerBlock, SectionBlock
+from slack_sdk.models.blocks import Block, ContextBlock, DividerBlock, SectionBlock, TableBlock
 from slack_sdk.models.blocks.block_elements import MarkdownTextObject
 
 from .answer_spec import (
@@ -30,8 +30,13 @@ from .answer_spec import (
 )
 from .response_formatter import _MD_BOLD_RE, _split_sections
 
-# Monospace width that still renders unwrapped in Slack on a phone.
+# Monospace width that still renders unwrapped in Slack on a phone (code-block fallback).
 TABLE_WIDTH = 44
+# Slack's table block: 10,000 characters across all tables in one message, 20 columns
+# (100 rows; table.limit keeps answers far below that). A long cell is cut, not wrapped forever.
+NATIVE_TABLE_CHARS = 10_000
+NATIVE_MAX_COLUMNS = 20
+NATIVE_CELL_CHARS = 80
 _MIN_TEXT_COL = 6
 _GAP = "  "
 _NUMERIC_FORMATS = {"int", "qty", "pct", "usd"}
@@ -190,7 +195,8 @@ def _cell_text(row: dict[str, Any], column: Column) -> str:
     return format_value(row.get(column.field), column.format)
 
 
-def _table_blocks(table: Table, evidence: Mapping[str, Evidence]) -> list[Block]:
+def _table_cells(table: Table, evidence: Mapping[str, Evidence]) -> tuple[list[list[str]], int]:
+    """The shown rows as display strings (sorted, limited) and how many rows were left out."""
     rows = table_rows(evidence, table)
     if table.sort:
         field = table.sort.lstrip("-")
@@ -198,8 +204,55 @@ def _table_blocks(table: Table, evidence: Mapping[str, Evidence]) -> list[Block]
         other = [r for r in rows if not isinstance(r.get(field), int | float)]
         rows = sorted(numeric, key=_sort_key(field), reverse=table.sort.startswith("-")) + other
     shown, hidden = rows[: table.limit], max(0, len(rows) - table.limit)
+    return [[_cell_text(row, c) for c in table.columns] for row in shown], hidden
 
-    cells = [[_cell_text(row, c) for c in table.columns] for row in shown]
+
+def _more_line(hidden: int) -> list[Block]:
+    return [ContextBlock(elements=[MarkdownTextObject(text=f"_…and {hidden} more_")])] if hidden else []
+
+
+def _native_cell(text: str) -> str:
+    text = text or ""
+    return text if len(text) <= NATIVE_CELL_CHARS else text[: NATIVE_CELL_CHARS - 1] + "…"
+
+
+def _native_table(table: Table, cells: list[list[str]]) -> tuple[TableBlock, int]:
+    """Slack's table block. Cells are raw_text, which Slack never parses, so they are
+    not escaped (an escaped `&amp;` would show as typed). Returns the block and the
+    characters it uses toward Slack's per-message table limit."""
+    columns = table.columns[:NATIVE_MAX_COLUMNS]
+    header = [
+        {
+            "type": "rich_text",
+            "elements": [
+                {
+                    "type": "rich_text_section",
+                    "elements": [{"type": "text", "text": _native_cell(c.label) or " ", "style": {"bold": True}}],
+                }
+            ],
+        }
+        for c in columns
+    ]
+    body = [[_native_cell(value) or " " for value in row[: len(columns)]] for row in cells]
+    rows: list[list[dict[str, Any]]] = [header] + [[{"type": "raw_text", "text": v} for v in row] for row in body]
+    settings = [{"align": "right"} if c.format in _NUMERIC_FORMATS else {"is_wrapped": True} for c in columns]
+    chars = sum(len(c.label) for c in columns) + sum(len(v) for row in body for v in row)
+    return TableBlock(rows=rows, column_settings=settings), chars
+
+
+def _table_blocks(table: Table, evidence: Mapping[str, Evidence], budget: list[int] | None = None) -> list[Block]:
+    """A native table while the message's table budget lasts (`budget` holds the characters
+    left, shared by every table in the message); otherwise the monospace code block."""
+    cells, hidden = _table_cells(table, evidence)
+    if budget is not None and cells:
+        native, chars = _native_table(table, cells)
+        if chars <= budget[0]:
+            budget[0] -= chars
+            return [native, *_more_line(hidden)]
+    return _code_table(table, cells, hidden)
+
+
+def _code_table(table: Table, cells: list[list[str]], hidden: int) -> list[Block]:
     widths = [max([len(c.label)] + [len(r[i]) for r in cells]) for i, c in enumerate(table.columns)]
     widths = _fit_widths(table.columns, widths)
     numeric_cols = [c.format in _NUMERIC_FORMATS for c in table.columns]
@@ -209,18 +262,19 @@ def _table_blocks(table: Table, evidence: Mapping[str, Evidence]) -> list[Block]
 
     lines = [line([c.label for c in table.columns]), "-" * (sum(widths) + len(_GAP) * (len(widths) - 1))]
     lines += [line(r) for r in cells]
-    blocks: list[Block] = [SectionBlock(text="```" + "\n".join(lines) + "```")]
-    if hidden:
-        blocks.append(ContextBlock(elements=[MarkdownTextObject(text=f"_…and {hidden} more_")]))
-    return blocks
+    return [SectionBlock(text="```" + "\n".join(lines) + "```"), *_more_line(hidden)]
 
 
 def _body_blocks(body: str) -> list[Block]:
     return list(_split_sections(body)) if body.strip() else []
 
 
-def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]) -> tuple[str, list[Block]]:
-    """Return (plain fallback text, Slack blocks)."""
+def render(
+    spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str], *, native_tables: bool = True
+) -> tuple[str, list[Block]]:
+    """Return (plain fallback text, Slack blocks). Tables use Slack's table block unless
+    `native_tables` is off or the message's tables would pass Slack's character limit."""
+    budget = [NATIVE_TABLE_CHARS] if native_tables else None
     blocks: list[Block] = []
     text_lines: list[str] = []
     if spec.headline:
@@ -238,7 +292,7 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
                 blocks.append(_kpi_block(section.kpis, evidence))
             blocks.extend(_body_blocks(_clean(section.body)))
             if section.table:
-                blocks.extend(_table_blocks(section.table, evidence))
+                blocks.extend(_table_blocks(section.table, evidence, budget))
             summary = ": ".join(part for part in (section.title, section.headline) if part)
             if summary:
                 text_lines.append(_esc(summary.replace("*", "")))
@@ -247,7 +301,7 @@ def render(spec: AnswerSpec, evidence: Mapping[str, Evidence], footer: list[str]
             blocks.append(_kpi_block(spec.kpis, evidence))
         blocks.extend(_body_blocks(_clean(spec.body)))
         if spec.table and spec.layout == "table":
-            blocks.extend(_table_blocks(spec.table, evidence))
+            blocks.extend(_table_blocks(spec.table, evidence, budget))
         if spec.body:
             text_lines.append(_esc(spec.body))
 

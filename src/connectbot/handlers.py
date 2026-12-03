@@ -28,6 +28,7 @@ from .gate import for_user
 from .history import History
 from .question_log import QuestionLog
 from .response_formatter import HELP_WORDS, ResponseFormatter
+from .sign import SignClient
 from .v2_client import V2Client
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ def build_agent(
     v2: V2Client | None = None,
     entries: list[Entry] | None = None,
     clock: Callable[[], datetime] = datetime.now,
+    sign: SignClient | None = None,
 ) -> Agent:
     """The production Agent; tests pass fakes for the SDK and data clients."""
     if sdk is None:
@@ -58,7 +60,10 @@ def build_agent(
         v2 = V2Client(
             settings.fastapi_base_url, settings.fastapi_api_key, timeout_seconds=settings.data_timeout_seconds
         )
+    if sign is None and settings.sign_url:
+        sign = SignClient(settings.sign_url, max_brightness_percent=settings.sign_max_brightness_percent)
     return Agent(
+        sign=sign,
         planner=ClaudeClient(
             sdk, model=settings.planner_model, effort="low", thinking=False, max_tokens=PLANNER_MAX_TOKENS
         ),

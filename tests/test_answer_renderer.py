@@ -14,8 +14,11 @@ from src.connectbot.answer_spec import AnswerSpec, parse_answer_spec
 from tests.conftest import as_evidence, make_evidence
 
 
-def render(spec: AnswerSpec, evidence: dict[str, Any], footer: list[str] | None = None) -> tuple[str, list]:
-    return _render(spec, as_evidence(evidence), footer or [])
+def render(
+    spec: AnswerSpec, evidence: dict[str, Any], footer: list[str] | None = None, *, native_tables: bool = False
+) -> tuple[str, list]:
+    """Code-block tables unless asked: most tests below check the fallback layout."""
+    return _render(spec, as_evidence(evidence), footer or [], native_tables=native_tables)
 
 
 BREAKDOWN = {
@@ -322,3 +325,82 @@ def test_slack_control_markup_in_text_and_values_is_escaped() -> None:
     for raw in ("<!channel>", "<!here>", "<!everyone>", "<https://evil.example|Connect>"):
         assert raw not in everything
     assert "&lt;!channel&gt; Acme &amp; Co" in _all_text(blocks)
+
+
+# --- native Slack table block ---------------------------------------------------------
+
+_TABLE_SPEC = {
+    "layout": "table",
+    "headline": "Backlog by size",
+    "table": {
+        "columns": [
+            {"field": "group_value", "label": "Size"},
+            {"field": "lot_count", "label": "Lots", "format": "int"},
+            {"field": "total_qty", "label": "Qty", "format": "int"},
+        ],
+        "sort": "-total_qty",
+        "limit": 2,
+    },
+}
+
+
+def _tables(blocks: list) -> list[dict[str, Any]]:
+    return [b for b in _dicts(blocks) if b.get("type") == "table"]
+
+
+def test_native_table_has_bold_header_raw_text_cells_and_right_aligned_numbers() -> None:
+    evidence = {"backlog_breakdown": BREAKDOWN}
+    blocks = render(_spec(_TABLE_SPEC, evidence), evidence, native_tables=True)[1]
+    [table] = _tables(blocks)
+    header, *rows = table["rows"]
+    assert [cell["elements"][0]["elements"][0]["text"] for cell in header] == ["Size", "Lots", "Qty"]
+    assert header[0]["elements"][0]["elements"][0]["style"] == {"bold": True}
+    assert rows[0][0] == {"type": "raw_text", "text": "1/4-20 X 1 CD FLANGED ALUMINUM 5000 SERIES"}
+    assert rows[0][2]["text"] == format_value(3855000, "int")
+    assert len(rows) == 2
+    assert table["column_settings"] == [{"is_wrapped": True}, {"align": "right"}, {"align": "right"}]
+    assert "…and 1 more" in _all_text(blocks)
+    assert "```" not in _all_text(blocks)
+
+
+def test_native_table_cells_are_not_escaped() -> None:
+    evidence = {"rows": {"data": [{"name": "A & B <x>", "n": 1}]}}
+    spec = _spec(
+        {
+            "layout": "table",
+            "headline": "x",
+            "table": {"source": "rows", "rows": "data", "columns": [{"field": "name", "label": "Name"}]},
+        },
+        evidence,
+    )
+    [table] = _tables(render(spec, evidence, native_tables=True)[1])
+    assert table["rows"][1][0]["text"] == "A & B <x>"
+
+
+def test_tables_past_the_message_limit_fall_back_to_code_blocks() -> None:
+    long_rows = [{"name": "x" * 70, "n": i} for i in range(20)]
+    evidence = {"a": {"data": long_rows}, "b": {"data": long_rows}}
+
+    def section(key: str) -> dict[str, Any]:
+        return {
+            "title": key,
+            "headline": key,
+            # 15 rows (the spec's cap) x 6 columns x 70 chars: one fits in 10,000, two don't
+            "table": {
+                "source": key,
+                "rows": "data",
+                "columns": [{"field": "name", "label": f"C{i}"} for i in range(6)],
+            },
+        }
+
+    spec = _spec({"layout": "rundown", "headline": "x", "sections": [section("a"), section("b")]}, evidence)
+    blocks = render(spec, evidence, native_tables=True)[1]
+    assert len(_tables(blocks)) == 1
+    assert _code_block(blocks)
+
+
+def test_native_tables_off_gives_the_code_block() -> None:
+    evidence = {"backlog_breakdown": BREAKDOWN}
+    blocks = render(_spec(_TABLE_SPEC, evidence), evidence, native_tables=False)[1]
+    assert not _tables(blocks)
+    assert _code_block(blocks)

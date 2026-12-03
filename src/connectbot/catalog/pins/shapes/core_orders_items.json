@@ -1,0 +1,16 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].canShip": "null|string",
+ "data[].coverage": "string",
+ "data[].description": "string",
+ "data[].itemId": "string",
+ "data[].onHandSource": "string",
+ "data[].qtyAfterAll": "number",
+ "data[].qtyOnHand": "number",
+ "data[].qtyOrdered": "number",
+ "data[].qtyOutstanding": "number",
+ "data[].qtyShipped": "number",
+ "meta": "object",
+ "meta.total": "integer"
+}

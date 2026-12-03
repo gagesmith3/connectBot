@@ -9,6 +9,9 @@ import os
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
+_OFF = {"0", "false", "no", "off"}
+
+
 class BotSettings:
     """Settings for the Connect Bot, loaded from environment variables"""
 
@@ -37,14 +40,19 @@ class BotSettings:
         anthropic_api_key: str = "",
         claude_model: str = "claude-sonnet-5-5",
         claude_effort: str = "low",
-        claude_max_rounds: int = 4,
-        claude_deadline_seconds: float = 60.0,
+        claude_max_rounds: int = 6,
+        claude_deadline_seconds: float = 30.0,
+        claude_max_fetches: int = 3,
+        question_max_dollars: float = 0.10,
         planner_model: str = "claude-haiku-5-5",
         fast_model: str = "claude-haiku-5-5",
         core_base_url: str = "http://127.0.0.1:9090/api/v1",
         core_api_key: str = "",
         data_timeout_seconds: float = 15.0,
         question_log_file: str = "logs/questions.jsonl",
+        sign_url: str = "",
+        sign_max_brightness_percent: int = 100,
+        slack_native_tables: bool = True,
     ):
         self.slack_bot_token = slack_bot_token
         self.slack_signing_secret = slack_signing_secret
@@ -73,12 +81,17 @@ class BotSettings:
         self.claude_effort = claude_effort
         self.claude_max_rounds = claude_max_rounds
         self.claude_deadline_seconds = claude_deadline_seconds
+        self.claude_max_fetches = claude_max_fetches
+        self.question_max_dollars = question_max_dollars
         self.planner_model = planner_model
         self.fast_model = fast_model
+        self.slack_native_tables = slack_native_tables
         self.core_base_url = core_base_url.rstrip("/")
         self.core_api_key = core_api_key
         self.data_timeout_seconds = data_timeout_seconds
         self.question_log_file = question_log_file
+        self.sign_url = sign_url.rstrip("/")  # blank = the sign tool is off
+        self.sign_max_brightness_percent = sign_max_brightness_percent
 
     # Keys, tokens and secrets stay out of every repr, log line and trace.
     _SECRET_FIELDS = frozenset(
@@ -156,8 +169,10 @@ class BotSettings:
         anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
         claude_model = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5"
         claude_effort = os.getenv("CLAUDE_EFFORT", "low").strip().lower() or "low"
-        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "4"))
-        claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "60"))
+        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "6"))
+        claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "30"))
+        claude_max_fetches = int(os.getenv("CLAUDE_MAX_FETCHES", "3"))
+        question_max_dollars = float(os.getenv("QUESTION_MAX_DOLLARS", "0.10"))
         planner_model = os.getenv("PLANNER_MODEL", "claude-haiku-5-5").strip() or "claude-haiku-5-5"
         # Blank turns the fast explainer off: every answer then comes from CLAUDE_MODEL.
         fast_model = os.getenv("FAST_MODEL", "claude-haiku-5-5").strip()
@@ -165,6 +180,10 @@ class BotSettings:
         core_api_key = os.getenv("CORE_API_KEY", "").strip()
         data_timeout_seconds = float(os.getenv("DATA_TIMEOUT_SECONDS", "15"))
         question_log_file = os.getenv("QUESTION_LOG_FILE", "logs/questions.jsonl").strip()
+        sign_url = os.getenv("SIGN_URL", "").strip()
+        # Off falls back to the monospace code-block table.
+        slack_native_tables = os.getenv("SLACK_NATIVE_TABLES", "true").strip().lower() not in _OFF
+        sign_max_brightness_percent = int(os.getenv("SIGN_MAX_BRIGHTNESS_PERCENT", "100"))
 
         if require_slack and use_socket_mode and not slack_app_token:
             raise ValueError("SLACK_APP_TOKEN is required when USE_SOCKET_MODE=true")
@@ -195,10 +214,15 @@ class BotSettings:
             claude_effort=claude_effort,
             claude_max_rounds=claude_max_rounds,
             claude_deadline_seconds=claude_deadline_seconds,
+            claude_max_fetches=claude_max_fetches,
+            question_max_dollars=question_max_dollars,
             planner_model=planner_model,
             fast_model=fast_model,
             core_base_url=core_base_url,
             core_api_key=core_api_key,
             data_timeout_seconds=data_timeout_seconds,
             question_log_file=question_log_file,
+            sign_url=sign_url,
+            sign_max_brightness_percent=sign_max_brightness_percent,
+            slack_native_tables=slack_native_tables,
         )

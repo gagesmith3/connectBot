@@ -45,6 +45,19 @@ ones (3 to 4 s, about 0.1 cents), Sonnet the rest (7 to 8 s, about 2 cents). Mea
 To compare, run the eval set with `FAST_MODEL=` (blank, all Sonnet) and with the default,
 and read the reports row by row.
 
+## 3a. From the Platform review (`PLATFORM_REVIEW.md`, 2026-11-18)
+- **Effort sweep:** run the eval set with the planner and Haiku at `low`, and Sonnet 5.5 at `low` with and without
+  `thinking: {"type": "between_tools"}`. Set defaults from the measured cost, time and checks. This pairs with #3.
+- **Batches + 1-hour cache** for the scheduled morning rundown once it exists: 50% off, and batches reject `fallbacks`.
+- **Haiku refusals:** Haiku 5.5 has no server-side fallback. A `stop_reason: "refusal"` from the planner or the fast
+  explainer should retry once on Sonnet.
+- **Spend limit:** a workspace spend limit returns HTTP 400, which maps to `ClaudeRequestError` → the "config"
+  reply. Detect it and say the AI budget is reached instead.
+- **Empty explainer reply:** seen once in 3 runs of "how many equipment have we sold this week?". Sonnet ended with no
+  tool call and no text, so the bot answered "I don't have an answer for that." Retry the round once instead.
+- **Planner sends `groupBy=total` to `v2_sales_equipment`:** it returns 422 every time (3 of 3 runs) before
+  the planner retries with another value. Fix the parameter description in `v2.toml`.
+
 ## 4. Nothing runs the catalogue drift check on a schedule
 A Core or `/v2` change (a route, a parameter, a response field) reaches the bot only
 when someone runs `tools\catalog_drift.py`. A new cost field is still hidden by the
@@ -63,11 +76,15 @@ nothing alerts when the bot is offline for long. Consider exposing a "last Slack
 event / connected" field on `/internal/health` for the Node ops dashboard.
 
 ## 7. Small waste in the agent
-- Identical calls inside one plan all run; only a repeat in the extra fetch round is
-  skipped.
-- A second explainer round re-sends the evidence at the full input rate. It is rare
-  (a number bounced, or an extra fetch); caching the evidence would cost more on the
-  one-round questions than it saves.
+- A grounding bounce re-sends the evidence at the full input rate (only fetch_more results get
+  a cache marker). It is rare, and marking the first message would cost more on one-round questions.
+- Many catalogue `params.x = "..."` descriptions carry allowed values the planner never sees
+  (it reads names, types, enums and notes). Move real value lists into `enum` or `notes`
+  (done for lot `status`/`step`, 2026-11-18).
+- Core's `/studhub/lots` accepts any `status` string and returns 0 rows for a wrong one
+  (`open` did). A 422 from `Validator::choice` with the four values would catch it upstream.
+- Shape pins for `core_orders_pallet` record Sage line GUIDs as keys, so every drift run shows
+  ~200 "added/removed" lines of noise. The drift tool should collapse id-keyed maps.
 
 ## Ideas (not yet scoped)
 - Charts for time-series questions (sales trend, heading WTD): matplotlib PNG rendered in-process
@@ -75,7 +92,6 @@ event / connected" field on `/internal/health` for the Node ops dashboard.
 - Follow-up buttons under answers ("by customer", "yesterday"). Needs Slack interactivity
   enabled and an `app.action` handler that re-runs the query in the thread.
 - Clarifying-choice UI (buttons or a menu) when a question is ambiguous, instead of guessing.
-- Swap the monospace table for Slack's native `table` block once it's confirmed for bot messages.
 - Scheduled morning rundown posted to a channel (a fixed question through the agent, run by cron in the Node backend).
 - Proactive alerts: wire shortage or failing compute job → post via the bridge.
 - Slash command (`/connect backlog`) for quick lookups without Claude.
@@ -86,11 +102,10 @@ event / connected" field on `/internal/health` for the Node ops dashboard.
   `catalog_drift.py` runs: unlike costs, there is no name pattern catching it.
 - `submit_answer` listed before `report_gap` (or `fetch_more`) in one reply: the outcome
   says "answered" instead of "no_endpoint", and a trailing `fetch_more` still fetches.
-- The 60-second deadline is checked only between explainer rounds; a hung data call
-  (15 s, retried) can push a question well past it.
+- The deadline (now 30 s) is checked between explainer rounds and before each fetch_more; a hung
+  data call (15 s, retried) inside a fetch can still push a question past it.
 - A data-call error other than a timeout or transport error (e.g. a bad content
   encoding) crashes the question instead of becoming an error note.
-- Two identical calls in one plan are both fetched.
 - A question asked in a thread is answered at the channel root (`thread_ts` is not
   passed); unchanged from before the Claude bot.
 - If Slack's `message.channels` event is subscribed, a channel @mention may be

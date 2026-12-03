@@ -1,0 +1,11 @@
+{
+ "assumptions": "array",
+ "calculatedAt": "string",
+ "daysRemaining": "integer",
+ "earliestReadyAt": "null",
+ "latestReadyAt": "null",
+ "lot": "integer",
+ "readyAt": "string",
+ "status": "string",
+ "steps": "array"
+}
