@@ -1,4 +1,12 @@
 {
+ "building": "array",
+ "building[]": "object",
+ "building[].builds": "array",
+ "building[].builds[]": "string",
+ "building[].name": "string",
+ "building[].qty": "integer",
+ "building[].spec": "string",
+ "building[].type": "string",
  "needed": "array",
  "needed[]": "object",
  "needed[].bomFound": "boolean",

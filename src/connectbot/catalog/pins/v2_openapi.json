@@ -475,6 +475,76 @@
    }
   ]
  },
+ "/v2/livewire/demand": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/livewire/demand/history": {
+  "params": [
+   {
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/livewire/demand/lines": {
+  "params": [
+   {
+    "in": "query",
+    "name": "key",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/livewire/demand/lots": {
+  "params": [
+   {
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "scheduled",
+    "required": false,
+    "type": "boolean"
+   },
+   {
+    "in": "query",
+    "name": "weightBasis",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "in": "query",
+    "name": "line",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/platform/compute/runs": {
   "params": [
    {

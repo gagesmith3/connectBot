@@ -4,7 +4,7 @@
  "data[].activity": "string",
  "data[].day": "string",
  "data[].name": "string",
- "data[].repairRef": "null",
+ "data[].repairRef": "null|string",
  "data[].serial": "string",
  "data[].source": "string",
  "data[].sourceId": "integer",

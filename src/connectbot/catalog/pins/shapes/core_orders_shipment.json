@@ -60,6 +60,7 @@
  "tracking": "object",
  "tracking.matched": "array",
  "tracking.matched[]": "object",
+ "tracking.matched[].billedTo": "string",
  "tracking.matched[].packageCount": "integer",
  "tracking.matched[].packages": "array",
  "tracking.matched[].packages[]": "object",
@@ -73,6 +74,15 @@
  "tracking.matched[].weight": "number",
  "tracking.other": "array",
  "trackingText": "string",
+ "upsBilled": "object",
+ "upsBilled.accounts": "array",
+ "upsBilled.accounts[]": "object",
+ "upsBilled.accounts[].billedTo": "string",
+ "upsBilled.accounts[].charge": "null",
+ "upsBilled.accounts[].shipments": "integer",
+ "upsBilled.accounts[].tracking": "array",
+ "upsBilled.accounts[].tracking[]": "string",
+ "upsBilled.state": "string",
  "voidedAt": "null",
  "voidedBy": "null"
 }

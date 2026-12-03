@@ -169,8 +169,11 @@ path = "/studhub/inventory"
 group = "Studhub"
 answers = "Stud inventory: every part with its spec and quantity on hand (from Sage)."
 not_for = "Finished sellable non-stud parts: use core_studhub_sellable_parts. Wire: use core_livewire_spools."
-notes = "Live; qtySyncedAt says when Sage quantities were last read."
+notes = "Live; qtySyncedAt says when Sage quantities were last read. Without a filter this is about 1,500 rows: never fetch it unfiltered to find one part. Filter by partId when you have the id, or by q with the size text."
 rows = "data"
+sample.q = "1/4"
+params.partId = "Exact part id, e.g. 2-CDS200007."
+params.q = "Text found in the part id or description, e.g. 6-32 X 7/8."
 
 [[entry]]
 name = "core_studhub_sellable_parts"

@@ -1,6 +1,6 @@
 {
- "archivedAt": "string",
- "archivedBy": "string",
+ "archivedAt": "null",
+ "archivedBy": "null",
  "createdAt": "string",
  "createdBy": "string",
  "customerId": "null",
@@ -11,7 +11,7 @@
  "events[].actor": "string",
  "events[].at": "string",
  "events[].fromStatus": "null",
- "events[].toStatus": "null|string",
+ "events[].toStatus": "string",
  "isArchived": "boolean",
  "isLegacy": "boolean",
  "leadTimeWeeks": "null",

@@ -73,6 +73,12 @@ EXCLUDED = {
     "/orders/pallets/lot-check",
     "/orders/ship-order-candidates",
     "/heading/tv",
+    "/livewire/demand/line",
+    "/studhub/parts/attachments",
+    "/v2/livewire/demand",
+    "/v2/livewire/demand/history",
+    "/v2/livewire/demand/lines",
+    "/v2/livewire/demand/lots",
 }
 
 
@@ -191,3 +197,12 @@ def test_lot_lead_time_is_called_an_estimate(catalog: tuple) -> None:
     entry = entries["core_studhub_lot_lead_time"]
     assert "estimate" in entry.notes and "never a promise" in entry.notes
     assert "Needed date is typed" in entry.not_for
+
+
+def test_inventory_can_be_filtered_to_one_part(catalog: tuple) -> None:
+    entries, _ = catalog
+    entry = entries["core_studhub_inventory"]
+    params = {p.name: p for p in entry.params}
+    assert set(params) == {"partId", "q"}
+    assert all(p.type == "string" and not p.required for p in params.values())
+    assert "1,500" in entry.notes
