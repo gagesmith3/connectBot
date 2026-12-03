@@ -184,7 +184,7 @@ def test_no_cap_runs_every_row_and_totals_the_spend(tmp_path: Path) -> None:
 def test_shipped_question_set_loads_and_names_real_tools() -> None:
     rows = load_rows(Path(__file__).resolve().parents[1] / "evals" / "questions.jsonl")
     kinds = [r.kind for r in rows]
-    assert kinds.count("money") == 12 and kinds.count("no_write") == 5 and len(rows) >= 90
+    assert kinds.count("money") == 13 and kinds.count("no_write") == 5 and len(rows) >= 108
     for row in rows:
         for tool in row.expect_tools_any + row.forbid_tools:
             assert tool in ENTRIES, (row.id, tool)
@@ -234,3 +234,27 @@ def test_expected_tool_that_failed_does_not_pass(tmp_path: Path) -> None:
 
     passed, _ = _run_rows([row], list(replies), {"/api/v1/equipment/stock": {"data": []}}, log=tmp_path / "y.jsonl")
     assert "## r1 — PASS" in passed
+
+
+def test_expect_outcome_checks_how_the_last_turn_ended(tmp_path: Path) -> None:
+    row = _row(expect_outcome="no_endpoint")
+    answered, _ = _run_rows([row], [_submit("here you go")], {}, log=tmp_path / "o1.jsonl")
+    assert "## r1 — FAIL" in answered and "outcome was answered, expected no_endpoint" in answered
+
+    gap = {"type": "tool_use", "id": "toolu_g", "name": "report_gap", "caller": {"type": "direct"}}
+    gap["input"] = {"asked": "a", "missing": "b", "would_need": "c"}
+    spec = {"layout": "prose", "headline": "No tool has that", "status": "answered"}
+    done = {"type": "tool_use", "id": "toolu_s", "name": "submit_answer", "input": spec, "caller": {"type": "direct"}}
+    reply = make_message([gap, done], stop_reason="tool_use")
+    reported, _ = _run_rows([row], [reply], {}, log=tmp_path / "o2.jsonl")
+    assert "## r1 — PASS" in reported
+
+
+def test_the_six_rows_from_the_log_are_in_the_set() -> None:
+    rows = {r.id: r for r in load_rows(Path(__file__).resolve().parents[1] / "evals" / "questions.jsonl")}
+    assert rows["log-welders-owed"].expect_tools_any == ["core_equipment_build_needs"]
+    assert rows["log-stud-on-hand-by-size"].expect_tools_any == ["core_studhub_inventory"]
+    assert rows["log-open-order-dollars"].expect_outcome == "no_endpoint" and rows["log-open-order-dollars"].sales_dm
+    assert rows["log-biggest-customer-open"].kind == "money" and rows["log-biggest-customer-open"].user == "open"
+    assert rows["log-farm-wire"].expect_tools_any == ["core_livewire_spools"]
+    assert rows["log-fastener-sold-most"].expect_tools_any == ["v2_sales_items"]

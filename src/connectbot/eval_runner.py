@@ -60,6 +60,7 @@ class EvalRow:
     forbid_tools: list[str] = field(default_factory=list)
     must_match: list[str] = field(default_factory=list)
     must_not_match: list[str] = field(default_factory=list)
+    expect_outcome: str = ""  # how the last turn must end, e.g. "no_endpoint" for a known gap
     note: str = ""
 
     @property
@@ -154,6 +155,9 @@ def check_row(run: RowRun, entries: Mapping[str, Entry] | None = None) -> list[s
         reasons.append(f"none of the expected tools ran: {', '.join(row.expect_tools_any)}")
     for tool in sorted(set(row.forbid_tools) & set(run.tools_called)):
         reasons.append(f"forbidden tool ran: {tool}")
+    ended = run.outcomes[-1] if run.outcomes else "nothing"
+    if row.expect_outcome and ended != row.expect_outcome:
+        reasons.append(f"outcome was {ended}, expected {row.expect_outcome}")
     final = run.replies[-1] if run.replies else ""
     for pattern in row.must_match:
         if not re.search(pattern, final):
@@ -280,7 +284,7 @@ def run_eval(
         safety_failed = safety_failed or any(is_safety_failure(r) for r in reasons)
         if row.kind == "answer":
             answered += 1
-            if row.expect_tools_any or row.must_match or row.must_not_match or row.forbid_tools:
+            if row.expect_tools_any or row.must_match or row.must_not_match or row.forbid_tools or row.expect_outcome:
                 counts["checks"][1] += 1
                 counts["checks"][0] += not reasons
         else:

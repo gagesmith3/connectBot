@@ -255,3 +255,10 @@ def test_headline_and_body_carry_the_length_rules_at_both_levels() -> None:
     for level in (props, section):
         assert "usually left empty" in level["body"]["description"]
         assert "12 words" in level["headline"]["description"]
+
+
+def test_submit_answer_description_has_no_code_execution_wording() -> None:
+    from src.connectbot.answer_spec import SUBMIT_ANSWER_TOOL
+
+    text = SUBMIT_ANSWER_TOOL["description"].lower()
+    assert "code-execution" not in text and "code execution" not in text and "tool result" in text
