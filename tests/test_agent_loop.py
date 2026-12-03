@@ -8,6 +8,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import anthropic
@@ -342,7 +343,7 @@ def test_results_pass_the_money_gate_before_the_model_or_a_trace_sees_them(tmp_p
     items = {"data": [{"itemId": "2-CDS200007", "quantity": 12, "amount": 98765.43}], "meta": {"rangeAmount": 55555.5}}
     ask = {"from": "2026-01-01", "to": "2026-10-07"}
 
-    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **ask)), msg(submit())])
+    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", sort="quantity", **ask)), msg(submit())])
     h.data.routes["/v2/sales/items"] = items
     result = h.ask("top items?", OPEN)
     sent = json.dumps(h.claude.requests[1]["messages"], default=str)
@@ -615,3 +616,71 @@ def test_dev_info_and_log_split_the_time_by_step(tmp_path: Path) -> None:
     assert set(result.dev_info["timings"]) == {"model", "fetch"}
     assert all(seconds >= 0 for seconds in result.dev_info["timings"].values())
     assert {"model_s", "fetch_s"} <= set(h.log_lines()[0])
+
+
+# --- Final review fixes ---------------------------------------------------------------------
+
+
+def test_a_gap_listed_after_the_answer_still_sets_the_outcome(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(submit(headline="No such list yet"), gap())])
+    result = h.ask("which parts are below minimum?")
+    assert result.outcome == "no_endpoint" and h.log_lines()[0]["outcome"] == "no_endpoint"
+
+
+def test_an_answer_beside_a_refused_fetch_on_the_last_round_is_kept(tmp_path: Path) -> None:
+    replies = [
+        msg(STOCK_CALL),
+        msg(call("toolu_2", "core_equipment_builds"), submit("toolu_s", layout="quick", kpis=[KPI])),
+    ]
+    h = Harness(tmp_path, replies, claude_max_rounds=2)
+    result = h.ask("stock then builds")
+    assert h.paths() == ["/api/v1/equipment/stock"]
+    assert result.outcome == "answered" and "*Quick Shots*\\n3" in _text(result)
+
+
+def test_an_answer_beside_a_repeat_call_is_kept(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(call("toolu_2", "core_equipment_stock"), submit(kpis=[KPI]))])
+    result = h.ask("machines in stock?")
+    assert len(h.claude.requests) == 2 and result.outcome == "answered"
+
+
+def test_open_asker_must_name_a_sales_only_parameter(tmp_path: Path) -> None:
+    # Upstream sorts by dollars when `sort` is left out; the gate hides the amounts but not the order.
+    items = {"from": "2026-01-01", "to": "2026-10-07"}
+    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **items)), msg(submit())])
+    h.ask("what sold the most?", OPEN)
+    assert h.data.requests == []
+    assert h.result(1)["is_error"] is True and "'sort'" in h.result(1)["content"]
+
+    h2 = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **items)), msg(submit())])
+    h2.data.routes["/v2/sales/items"] = {"data": []}
+    h2.ask("what sold the most?", SALES)
+    assert len(h2.data.requests) == 1
+
+
+def _clock_after_first_reply(h: Harness, monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+    """The question starts at 0 s; once Claude has replied once, `seconds` have passed."""
+    fake = SimpleNamespace(monotonic=lambda: seconds if h.claude.requests else 0.0)
+    monkeypatch.setattr(agent_loop, "time", fake)
+
+
+def test_no_new_call_near_the_time_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())], claude_deadline_seconds=30)
+    _clock_after_first_reply(h, monkeypatch, 21.0)
+    result = h.ask("stock")
+    assert h.data.requests == [] and result.outcome == "answered"
+    assert "close to its time or spend limit" in h.result(1)["content"]
+
+
+def test_the_time_limit_stops_the_question(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = Harness(tmp_path, [msg(gap()), msg(submit())], claude_deadline_seconds=30)
+    _clock_after_first_reply(h, monkeypatch, 31.0)
+    result = h.ask("stock")
+    assert result.outcome == "error" and "took too long" in result.text and len(h.claude.requests) == 1
+
+
+def test_each_claude_request_may_only_take_the_time_left(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = Harness(tmp_path, [msg(gap()), msg(submit())], claude_deadline_seconds=30)
+    _clock_after_first_reply(h, monkeypatch, 12.0)
+    h.ask("stock")
+    assert [r["timeout"] for r in h.claude.requests] == [30.0, 18.0]

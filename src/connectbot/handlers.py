@@ -52,7 +52,7 @@ def build_agent(
 ) -> Agent:
     """The production Agent; tests pass fakes for the SDK and data clients."""
     if sdk is None:
-        sdk = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+        sdk = anthropic.Anthropic(api_key=settings.anthropic_api_key, max_retries=1)
     if core is None:
         core = CoreClient(settings.core_base_url, settings.core_api_key, timeout_seconds=settings.data_timeout_seconds)
     if v2 is None:

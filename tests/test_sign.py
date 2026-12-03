@@ -227,3 +227,17 @@ def test_sign_tool_lists_only_catalogue_names() -> None:
     assert tool["input_schema"]["properties"]["commands"]["maxItems"] == MAX_COMMANDS
     for name in [*CATALOG.presets, *CATALOG.colors, *CATALOG.effects, *CATALOG.segments]:
         assert name in tool["description"], name
+
+
+def test_an_answer_beside_set_sign_waits_for_the_sign_result(tmp_path: Path) -> None:
+    sign = FakeSign(error=httpx.ConnectError("down"))
+    replies = [
+        msg(submit("toolu_early", headline="Done: the sign is off"), _set_sign("toolu_s", cmd("power", "off"))),
+        msg(submit(headline="Not done: the sign did not answer")),
+    ]
+    agent, claude = _agent(tmp_path, replies, sign.client())
+    result = agent.answer("turn the sign off", for_user("U_ANY", True, set()), [])
+    early, sign_note = _results(claude, 1)
+    assert early["tool_use_id"] == "toolu_early" and early["is_error"] is True
+    assert sign_note["tool_use_id"] == "toolu_s" and "[sign#1]" in sign_note["content"]
+    assert "Not done" in result.text and "Done: the sign is off" not in result.text

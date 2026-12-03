@@ -74,3 +74,13 @@ def test_v2_client_refuses_non_v2_paths(data_server: FakeDataServer) -> None:
     with pytest.raises(ValueError):
         data_server.v2().get("/v1/metrics/backlog")
     assert data_server.requests == []
+
+
+def test_a_timeout_is_not_retried(data_server: FakeDataServer) -> None:
+    # A hung endpoint hangs again: retrying doubles the wait and blows the question's time limit.
+    from src.connectbot.core_client import CoreClient
+
+    data_server.routes["/api/v1/heading/planning"] = httpx.ReadTimeout("slow")
+    client = CoreClient(data_server.CORE_BASE, "k", timeout_seconds=1, max_retries=1, transport=data_server.transport)
+    assert client.get("/heading/planning").error == "timeout"
+    assert len(data_server.requests) == 1

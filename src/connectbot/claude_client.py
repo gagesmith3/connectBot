@@ -74,7 +74,15 @@ class ClaudeClient:
         self.effort = effort
         self.max_tokens = max_tokens
 
-    def create(self, *, system: list[dict[str, Any]], messages: list[Any], tools: list[dict[str, Any]]) -> Any:
+    def create(
+        self,
+        *,
+        system: list[dict[str, Any]],
+        messages: list[Any],
+        tools: list[dict[str, Any]],
+        timeout: float | None = None,
+    ) -> Any:
+        extra: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
         try:
             return self._sdk.beta.messages.create(
                 model=self.model,
@@ -86,6 +94,7 @@ class ClaudeClient:
                 thinking={"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "error"}},
                 betas=BETAS,
                 fallbacks="default",
+                **extra,
             )
         except (
             anthropic.BadRequestError,

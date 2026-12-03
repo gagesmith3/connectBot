@@ -83,8 +83,7 @@ class ReadOnlyHttp:
             try:
                 response = self._http.get(url, params=sent, headers={"X-API-Key": self._api_key})
             except httpx.TimeoutException:
-                if attempt < attempts:
-                    continue
+                # Not retried: a hung endpoint hangs again, and the question has a time limit.
                 return DataResponse(0, None, _now(), "timeout")
             except httpx.TransportError:
                 if attempt < attempts:

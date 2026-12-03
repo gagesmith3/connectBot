@@ -76,6 +76,7 @@ CALL_LIMIT = (
     "This question has used all its endpoint calls, so no more fetching; answer with what you have, "
     "or report_gap for what is missing."
 )
+MIN_REQUEST_SECONDS = 5.0  # a Claude request started just under the deadline still gets this long
 LAST_ROUND = (
     "This is the last round: call no more endpoints. Answer now with submit_answer from the results above, "
     "and report_gap for anything still missing."
@@ -226,7 +227,10 @@ class Agent:
                 raise _Stop(TOO_LONG)
             turn.rounds += 1
             began = time.monotonic()
-            response = self._claude.create(system=self._system, tools=tools, messages=messages)
+            left = self._settings.claude_deadline_seconds - (time.monotonic() - turn.started)
+            response = self._claude.create(
+                system=self._system, tools=tools, messages=messages, timeout=max(left, MIN_REQUEST_SECONDS)
+            )
             turn.timings["model"] += time.monotonic() - began
             turn.spend.add(self._claude.model, getattr(response, "usage", None))
             # The whole reply goes back unmodified: thinking blocks must travel with the tool results.
@@ -242,13 +246,27 @@ class Agent:
                 text = "\n".join(b.text for b in response.content if b.type == "text").strip()
                 return self._finish_prose(turn, text)
 
-            asked_for_data = any(b.name not in _FINISHING for b in uses)
+            ran_before, signed_before = turn.endpoint_calls, turn.sign_done
             fetched = self._fetch(turn, [b for b in uses if b.name not in _FINISHING])
+            # Gaps and the sign come before any answer, whatever order the model listed them in: the
+            # outcome depends on the gaps, and an answer must have read what the sign said.
+            done: dict[str, dict[str, Any]] = {}
+            for block in uses:
+                if block.name == REPORT_GAP_TOOL["name"]:
+                    turn.gaps.append({k: str(v) for k, v in dict(block.input or {}).items()})
+                    done[block.id] = _tool_result(block.id, "logged")
+                elif block.name == SIGN_TOOL_NAME:
+                    done[block.id] = self._apply_sign(turn, block)
+            # An answer is sent back only when this reply made a call whose result it cannot have read.
+            # A call that was refused or already fetched tells the model nothing new.
+            unread = turn.endpoint_calls > ran_before or turn.sign_done != signed_before
             results: list[dict[str, Any]] = []
             final: AgentResult | None = None
             for block in uses:  # one result per tool_use, in the order the model asked
-                if block.name == SUBMIT_ANSWER_TOOL["name"]:
-                    if asked_for_data:
+                if block.id in done:
+                    results.append(done[block.id])
+                elif block.name == SUBMIT_ANSWER_TOOL["name"]:
+                    if unread:
                         results.append(_tool_result(block.id, SUBMIT_AFTER_READING, error=True))
                         continue
                     outcome = self._submit(turn, block)
@@ -256,11 +274,6 @@ class Agent:
                         final = outcome
                     else:
                         results.append(outcome)
-                elif block.name == REPORT_GAP_TOOL["name"]:
-                    turn.gaps.append({k: str(v) for k, v in dict(block.input or {}).items()})
-                    results.append(_tool_result(block.id, "logged"))
-                elif block.name == SIGN_TOOL_NAME:
-                    results.append(self._apply_sign(turn, block))
                 else:
                     note, error = fetched[block.id]
                     results.append(_tool_result(block.id, note, error=error))
@@ -570,8 +583,10 @@ def _access(entry: Entry, params: dict[str, Any], audience: Audience) -> str | N
     if audience.sales:
         return None
     for name, values in entry.sales_only:
-        if str(params.get(name, "")) in values:
-            return f"{name}={params[name]} needs sales access; leave it out or use another value"
+        if name not in params:  # left out, the API may default to the sales-only value
+            return f"parameter {name!r} must be given without sales access, and not as {' or '.join(values)}"
+        if str(params[name]) in values:
+            return f"{name}={params[name]} needs sales access; use another value"
     return None
 
 
