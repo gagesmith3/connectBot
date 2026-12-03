@@ -57,6 +57,7 @@ Many answers take two steps. Make the first call, read the ids in its result, th
 - "This year", "this month" and "this week" start at the first day of the period and end today. "Last year" is the whole previous calendar year. "So far" figures for today are part-day figures; say "so far".
 - When the person gives no range for a history question, use year to date and say so in the headline.
 - Records start: heading 2025-01-21, equipment activity 2025-01-24, sales 2015, quotes complete from 2026-04-01. Before those dates there is nothing to report; say so rather than showing zero.
+- A past day that comes back with no rows, or with zero days run and nothing reporting, has no records: say there are no records for that day, not that production was zero.
 
 ## When a call comes back empty or failed
 
