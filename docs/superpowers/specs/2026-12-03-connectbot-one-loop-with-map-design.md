@@ -1,6 +1,7 @@
 # ConnectBot: one Claude loop with a map of the APIs
 
-Date: 2026-12-03. Status: awaiting owner approval. Nothing is built.
+Date: 2026-12-03. Status: approved by the owner on 2026-12-03; plan in
+`docs/superpowers/plans/2026-12-03-connectbot-one-loop-with-map.md`.
 
 ## Why
 
@@ -39,7 +40,8 @@ the slow, costly Nov 13 agent (Opus, 74 tools, 12 rounds, 240 s, code sandbox).
   if needed, and writes the answer.
 - The model has a written map: areas, shop vocabulary, id formats, valid
   parameter values, and which lookups chain.
-- A hard question answers in about 10 s; no question runs past 20 s.
+- A hard question answers in about 10 s; no question runs past the hard stop (30 s
+  until the ten-row eval gives real timings).
 - Every change is measured on eval rows before it goes live.
 
 ## Non-goals
@@ -96,7 +98,7 @@ Limits, enforced in code:
 |---|---|---|
 | Model rounds | 5 | `CLAUDE_MAX_ROUNDS` |
 | Endpoint calls per question | 10 | new `CLAUDE_MAX_TOOL_CALLS` |
-| Hard stop | 20 s | `CLAUDE_DEADLINE_SECONDS` |
+| Hard stop | 30 s (owner, 2026-12-03; tighten after measuring) | `CLAUDE_DEADLINE_SECONDS` |
 | Spend | 15¢ | `QUESTION_MAX_DOLLARS` |
 
 Past two-thirds of the time or spend limit, an endpoint call gets the existing
@@ -108,10 +110,10 @@ Past two-thirds of the time or spend limit, an endpoint call gets the existing
   full tool definition per entry (answers, not-for, notes, parameter
   descriptions, enums). It becomes the model's tool list, one list for sales
   askers and one for everyone else, as today.
-- **`strict: true`** on each endpoint tool, so the platform rejects an unknown
-  parameter or a value outside an enum. Builder: confirm against the live docs
-  that 80 strict tools in one request is allowed. If not, leave `strict` off;
-  `_validate` already returns a readable error the model can act on.
+- **No `strict: true`.** The platform allows at most 20 strict tools and 24
+  optional parameters per request (structured-outputs docs, "Schema complexity
+  limits", read 2026-12-03); the bot offers 68 to 78 tools. `_validate` already
+  returns a readable error the model can act on, and stays the guard.
 - **`submit_answer`, `report_gap`**: unchanged, minus the stale "code-execution
   JSON line" wording in `answer_spec.py`.
 - **`set_sign`**: the shop sign becomes a tool with the same closed lists from
@@ -203,7 +205,8 @@ the map passes a size budget (start: 4,000 tokens, counted offline).
 
 | Feature | Decision |
 |---|---|
-| Native tool use, parallel calls, strict tools | Adopt |
+| Native tool use, parallel calls | Adopt |
+| Strict tools | Skip: 20-tool limit per request |
 | Adaptive thinking, effort setting | Adopt, sweep `low` vs `medium` |
 | Prompt caching on system + tool results | Adopt |
 | Free token counting (`messages.count_tokens`) | Adopt, in `tools/prompt_size.py` |
@@ -237,10 +240,10 @@ around $5–6 a month.
 ## Order of work
 
 1. Commit the current uncommitted tree first, as its own commit, so this
-   change can be reverted cleanly (owner's go-ahead needed).
+   change can be reverted cleanly. Then build on `main` (owner, 2026-12-03).
 2. The Core inventory filter on Beta 9090, with its own tests, then the
    catalogue entry and pins in the bot.
-   Map, parameter descriptions, tool definitions with `strict`,
+   Map, parameter descriptions, tool definitions,
    `tools/prompt_size.py`. Count tokens (free) and report the size.
 3. The loop, the sign tool, tests on the existing fakes (`FakeClaude`,
    `FakeDataServer`). `pytest`, `ruff`, `mypy` clean.
