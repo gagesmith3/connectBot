@@ -33,7 +33,7 @@ def _fetch(*tools: str) -> Any:
 
 @pytest.fixture
 def wired(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[FakeClaude, FakeDataServer]:
-    for key in ("SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_APP_TOKEN", "SALES_ACCESS_USERS"):
+    for key in ("SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_APP_TOKEN", "SALES_ACCESS_USERS", "CLAUDE_EFFORT"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("QUESTION_LOG_FILE", str(tmp_path / "q.jsonl"))
     claude = FakeClaude()
