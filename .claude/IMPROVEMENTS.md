@@ -92,6 +92,18 @@ event / connected" field on `/internal/health` for the Node ops dashboard.
   live API (sales equipment type, spool location, lot status and step).
 
 ## Review leftovers (final review, 2026-11-16; all minor)
+- From the loop's final review (2026-12-03), all minor:
+  - A round holding only repeat calls uses one of the three cache marks.
+  - `connectbot.log` prints call parameters unmasked; `questions.jsonl` masks dollar strings in them.
+  - The text of an upstream 4xx/5xx problem body (`title`, `detail`, `allowed`, `errors`) reaches the model ungated.
+  - `QuestionLog.record` writes no `endpoint_calls` field; count `requests` instead.
+  - The rules say `report_gap` and `submit_answer` go "in the same step" and also that `submit_answer` goes "in a step of its own".
+  - `_coerce` turns a `number` "5" into 5.0 and lets "nan" / "inf" through.
+  - A reply with no text and no tool call becomes "I don't have an answer for that." with outcome `answered`.
+  - Two `submit_answer` blocks in one reply: the last wins.
+  - A duplicate call in one reply is told "answered above" even when the first copy failed.
+  - A round served by a fallback model is priced as the configured model.
+  - Eval row `trail-header-lot-ready` fails whenever NATIONAL_3 is idle; it needs a header that is running.
 - A sales-dollar field added upstream to an open entry reaches everyone until
   `catalog_drift.py` runs: unlike costs, there is no name pattern catching it.
 - `submit_answer` listed before `report_gap` in one reply: the outcome says "answered"
