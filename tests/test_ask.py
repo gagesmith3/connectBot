@@ -109,9 +109,9 @@ def test_effort_flag_overrides_the_setting(wired: tuple[FakeClaude, FakeDataServ
     claude.replies += [_submit("hi"), _submit("hi")]
 
     ask.main(["hi", "--env-file", str(empty_env)])
-    ask.main(["hi", "--effort", "low", "--env-file", str(empty_env)])
+    ask.main(["hi", "--effort", "medium", "--env-file", str(empty_env)])
 
-    assert [r["output_config"]["effort"] for r in claude.requests] == ["medium", "low"]
+    assert [r["output_config"]["effort"] for r in claude.requests] == ["low", "medium"]
 
 
 def test_eval_mode_passes_the_spend_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

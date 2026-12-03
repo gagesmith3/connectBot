@@ -39,7 +39,7 @@ class BotSettings:
         ssl_key_file: str | None = None,
         anthropic_api_key: str = "",
         claude_model: str = "claude-sonnet-5-5",
-        claude_effort: str = "medium",
+        claude_effort: str = "low",
         claude_max_rounds: int = 5,
         claude_max_tool_calls: int = 10,
         claude_deadline_seconds: float = 30.0,
@@ -168,7 +168,7 @@ class BotSettings:
         ssl_key_file = os.getenv("SSL_KEY_FILE")
         anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
         claude_model = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5"
-        claude_effort = os.getenv("CLAUDE_EFFORT", "medium").strip().lower() or "medium"
+        claude_effort = os.getenv("CLAUDE_EFFORT", "low").strip().lower() or "low"
         claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "5"))
         claude_max_tool_calls = int(os.getenv("CLAUDE_MAX_TOOL_CALLS", "10"))
         claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "30"))

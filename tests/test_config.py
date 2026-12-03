@@ -82,7 +82,7 @@ def test_only_configured_notify_channels_are_kept(clean_env: pytest.MonkeyPatch)
 def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
     settings = BotSettings.from_env()
     assert settings.claude_model == "claude-sonnet-5-5"
-    assert settings.claude_effort == "medium"
+    assert settings.claude_effort == "low"
     assert settings.claude_max_rounds == 5
     assert settings.claude_max_tool_calls == 10
     assert settings.claude_deadline_seconds == 30.0
