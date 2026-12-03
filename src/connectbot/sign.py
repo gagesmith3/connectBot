@@ -4,7 +4,7 @@ The shop sign (WLED on an ESP32). The bot's ONLY write.
 Everything else the bot touches is read-only (readonly_http.py). This module is the
 one exception and is kept narrow on purpose:
 
-- The planner never produces a request. It picks commands from a closed list
+- The model never produces a request. It picks commands from a closed list
   (`catalog/sign.toml`): power, brightness, preset, color, effect. `build_state`
   validates each one and turns it into WLED JSON; anything unknown is refused
   before any HTTP.
@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 SIGN_CATALOG = Path(__file__).resolve().parent / "catalog" / "sign.toml"
 ACTIONS = ("power", "brightness", "preset", "color", "effect")
 MAX_COMMANDS = 4
+SIGN_TOOL_NAME = "set_sign"
 _HEX = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _RGB = re.compile(r"^\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*$")
 
@@ -53,6 +54,49 @@ class SignCatalog:
         return list(getattr(self, kind))
 
 
+def sign_tool(catalog: SignCatalog) -> dict[str, Any]:
+    """The Claude tool for the sign. The schema carries the closed action list; names for presets,
+    colors, effects and segments are listed in the description and checked again by build_state."""
+    return {
+        "name": SIGN_TOOL_NAME,
+        "description": (
+            "Change the shop sign's lights, only when the person's own message asks for it. Runs once per "
+            f"question with up to {MAX_COMMANDS} commands. The result says 'done: ...' or 'not done: ...'.\n"
+            f"Presets: {', '.join(catalog.presets)}.\n"
+            f"Colors: {', '.join(catalog.colors)} (or #rrggbb).\n"
+            f"Effects: {', '.join(catalog.effects)}.\n"
+            f"Segments: {', '.join(catalog.segments)} (leave segment empty for the whole sign)."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "maxItems": MAX_COMMANDS,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "action": {"type": "string", "enum": list(ACTIONS)},
+                            "value": {
+                                "type": "string",
+                                "description": "on/off, a brightness percent, or a preset, color or effect name.",
+                            },
+                            "segment": {
+                                "type": "string",
+                                "description": "A segment name for color or effect; empty for the whole sign.",
+                            },
+                        },
+                        "required": ["action", "value", "segment"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["commands"],
+            "additionalProperties": False,
+        },
+    }
+
+
 def load_sign_catalog(path: Path | None = None) -> SignCatalog:
     with (path or SIGN_CATALOG).open("rb") as handle:
         raw = tomllib.load(handle)
@@ -67,7 +111,7 @@ def load_sign_catalog(path: Path | None = None) -> SignCatalog:
 @dataclass(frozen=True)
 class SignResult:
     ok: bool
-    summary: str  # what was done, or why not; shown to the explainer as evidence
+    summary: str  # what was done, or why not; shown to the model as evidence
     commands: list[str]
 
 
@@ -120,7 +164,7 @@ def _percent(value: str, max_percent: int) -> int:
 def build_state(
     commands: Sequence[Mapping[str, Any]], catalog: SignCatalog, max_brightness_percent: int = 100
 ) -> tuple[dict[str, Any], list[str]]:
-    """Validate the planner's commands and return (WLED state, plain-words summary lines).
+    """Validate the commands the model asked for and return (WLED state, plain-words summary lines).
     Raises SignError for anything not in the closed list; no HTTP happens before this passes."""
     if not commands:
         raise SignError("no sign command given")

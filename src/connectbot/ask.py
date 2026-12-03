@@ -27,7 +27,7 @@ from typing import Any
 import anthropic
 from dotenv import load_dotenv
 
-from .config import BotSettings
+from .config import EFFORT_LEVELS, BotSettings
 from .eval_runner import EvalRow, RowRun, check_row, load_rows, run_eval, summary_line
 from .gate import for_user
 from .handlers import build_agent
@@ -50,6 +50,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval", dest="eval_file", help="run every row of an eval questions.jsonl")
     parser.add_argument("--out", help="eval report path (markdown)")
     parser.add_argument("--only", help="comma-separated eval row ids to run")
+    parser.add_argument("--effort", choices=EFFORT_LEVELS, help="use this effort instead of CLAUDE_EFFORT")
     parser.add_argument(
         "--max-dollars",
         type=float,
@@ -100,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         load_dotenv()
     settings = BotSettings.from_env(require_slack=False)
+    if args.effort:
+        settings.claude_effort = args.effort
     if args.eval_file:
         return _run_eval_mode(args, settings)
     if not args.question:

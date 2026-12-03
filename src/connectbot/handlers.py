@@ -37,7 +37,6 @@ _LOADING_FRAMES = (".", "..", "...")
 _ANIMATION_STOP_SECONDS = 5.0
 _DEV_PREFIX = "[DEV]"
 _DEV_FULL_PREFIX = "[DEV FULL]"
-PLANNER_MAX_TOKENS = 2000
 CRASHED = "Something went wrong answering that; the error is logged. Try again, or rephrase."
 
 
@@ -64,15 +63,7 @@ def build_agent(
         sign = SignClient(settings.sign_url, max_brightness_percent=settings.sign_max_brightness_percent)
     return Agent(
         sign=sign,
-        planner=ClaudeClient(
-            sdk, model=settings.planner_model, effort="low", thinking=False, max_tokens=PLANNER_MAX_TOKENS
-        ),
         claude=ClaudeClient(sdk, model=settings.claude_model, effort=settings.claude_effort),
-        fast=(
-            ClaudeClient(sdk, model=settings.fast_model, effort=settings.claude_effort, thinking=False)
-            if settings.fast_model
-            else None
-        ),
         core=core,
         v2=v2,
         entries=entries if entries is not None else load_catalog()[0],

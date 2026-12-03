@@ -276,20 +276,3 @@ def test_real_defaults_are_read(real: tuple) -> None:
     assert "cost" in defaults.money_like_pattern and "cost" in defaults.hidden_name_pattern
     assert all(isinstance(summary, str) for summary in defaults.groups.values())
     assert set(defaults.groups) == {"Heading", "Studhub", "Wire", "Equipment", "Orders", "Sales", "Search", "Platform"}
-
-
-def test_tool_index_is_one_compact_line_per_offered_tool() -> None:
-    from src.connectbot.catalog import load_catalog, tool_index
-
-    entries = load_catalog()[0]
-    open_index = tool_index(entries, audience_sales=False)
-    sales_index = tool_index(entries, audience_sales=True)
-    open_lines = open_index.splitlines()
-    assert len(open_lines) == len([e for e in entries if e.audience != "sales"])
-    assert len(sales_index.splitlines()) == len(entries)
-    assert "v2_sales_summary" not in open_index and "v2_sales_summary" in sales_index
-    stock = next(line for line in open_lines if line.startswith("core_equipment_stock"))
-    assert "Not for:" in stock
-    spool = next(line for line in open_lines if line.startswith("core_livewire_spool("))
-    assert "id:string*" in spool  # required path parameter marked with *
-    assert len(sales_index) < 40_000  # far smaller than the full tool schemas (~50K chars)

@@ -81,11 +81,13 @@ def main():
     logger.info("Core API: %s | FastAPI /v2: %s", _settings.core_base_url, _settings.fastapi_base_url)
     logger.info("Using event mode: %s", "Socket Mode" if _settings.use_socket_mode else "HTTP Server")
     logger.info(
-        "Planner %s, explainer %s for simple questions and %s for the rest (effort %s), %s catalogued tools",
-        _settings.planner_model,
-        _settings.fast_model or "(off)",
+        "Model %s (effort %s); per question at most %s rounds, %s endpoint calls, %ss, $%.2f; %s catalogued tools",
         _settings.claude_model,
         _settings.claude_effort,
+        _settings.claude_max_rounds,
+        _settings.claude_max_tool_calls,
+        _settings.claude_deadline_seconds,
+        _settings.question_max_dollars,
         len(load_catalog()[0]),
     )
 

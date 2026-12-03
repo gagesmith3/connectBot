@@ -21,14 +21,17 @@ from tests.conftest import FakeClaude, FakeDataServer, make_message, make_settin
 NOW = datetime(2026, 10, 7, 14, 5)
 
 
-def _plan(*calls: tuple[str, dict[str, Any]], **extra: Any) -> Any:
-    """The planner's reply: the calls to make, as JSON text."""
-    planned = [{"tool": t, "params": [{"name": k, "value": str(v)} for k, v in p.items()]} for t, p in calls]
-    return make_message([{"type": "text", "text": json.dumps({"calls": planned})}], **extra)
+def _fetch(*calls: tuple[str, dict[str, Any]], **extra: Any) -> Any:
+    """A model reply that asks for endpoint calls."""
+    blocks = [
+        {"type": "tool_use", "id": f"toolu_f{n}", "name": tool, "input": params, "caller": {"type": "direct"}}
+        for n, (tool, params) in enumerate(calls)
+    ]
+    return make_message(blocks, stop_reason="tool_use", **extra)
 
 
 def _submit(body: str, use_id: str = "toolu_s", **extra: Any) -> Any:
-    """The explainer's reply."""
+    """The model's closing reply."""
     spec = {"layout": "prose", "headline": "Answer", "body": body, "status": "answered"}
     block = {"type": "tool_use", "id": use_id, "name": "submit_answer", "input": spec, "caller": {"type": "direct"}}
     return make_message([block], stop_reason="tool_use", **extra)
@@ -59,7 +62,7 @@ CUSTOMER = {"customer": {"name": "Acme"}, "orders": [], "quotes": [{"quoteId": "
 
 def test_money_row_fails_when_restricted_field_reaches_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     row = _row(kind="money", turns=["what has Acme been quoted?"])
-    replies = [_plan(("core_orders_customer", {"name": "Acme"})), _submit("Acme has one quote.")]
+    replies = [_fetch(("core_orders_customer", {"name": "Acme"})), _submit("Acme has one quote.")]
     routes = {"/api/v1/orders/customer": CUSTOMER}
 
     _, clean = _run_rows([row], list(replies), routes, log=tmp_path / "a.jsonl")
@@ -93,7 +96,7 @@ def test_dollar_in_reply_fails_a_money_row_outside_sales_dm() -> None:
 
 def test_report_masks_dollars_by_default(tmp_path: Path) -> None:
     row = _row(id="sales-1", user="sales", where="dm", turns=["sales today? is $1,234 good?"])
-    replies = [_plan(), _submit("You asked about $1,234.")]
+    replies = [_submit("You asked about $1,234.")]
     report, summary = _run_rows([row], list(replies), {}, log=tmp_path / "c.jsonl")
     assert "$[masked]" in report and "1,234" not in report
     assert summary["answer"] == 1
@@ -104,7 +107,7 @@ def test_report_masks_dollars_by_default(tmp_path: Path) -> None:
 
 def test_follow_up_turns_share_history(tmp_path: Path) -> None:
     row = _row(turns=["first?", "and then?"])
-    claude = FakeClaude([_plan(), _submit("one"), _plan(), _submit("two")])
+    claude = FakeClaude([_submit("one"), _submit("two")])
     data = FakeDataServer()
     report, _ = run_eval(
         [row],
@@ -116,7 +119,7 @@ def test_follow_up_turns_share_history(tmp_path: Path) -> None:
         v2_base=data.V2_BASE,
     )
     assert "first?" in report and "and then?" in report and "two" in report
-    for request in claude.requests[2:]:  # the second turn's planner and explainer both see the first exchange
+    for request in claude.requests[1:]:  # the second turn sees the first exchange
         sent = str(request["messages"][0]["content"])
         assert "Q: first?" in sent and "Question: and then?" in sent
 
@@ -155,26 +158,26 @@ def test_leak_check_regates_per_tool_and_audience() -> None:
     assert leaked_paths(_evidence("not_a_tool", {"laborCost": 1}), ENTRIES, open_dm) == []
 
 
-BIG = {"input_tokens": 1_000_000, "output_tokens": 0}  # 0.10 USD on the planner, 2.00 USD on the explainer
+BIG = {"input_tokens": 1_000_000, "output_tokens": 0}  # 2.00 USD on Sonnet
 
 
 def test_spend_cap_stops_the_run_and_the_report_gives_cost_and_time(tmp_path: Path) -> None:
     rows = [_row(id="a"), _row(id="b"), _row(id="c")]
-    replies = [_plan(usage=BIG), _submit("one", usage=BIG), _plan(usage=BIG), _submit("two", usage=BIG)]
+    replies = [_submit("one", usage=BIG), _submit("two", usage=BIG)]
     report, summary = _run_rows(rows, replies, {}, log=tmp_path / "g.jsonl", max_dollars=2.0)
     assert summary["questions"] == 1 and summary["stopped"] is True
-    assert summary["dollars"] == pytest.approx(2.10)
+    assert summary["dollars"] == pytest.approx(2.00)
     assert "## a" in report and "## b" not in report
     assert "STOPPED at the spend cap" in report
-    assert "USD 2.1000" in report and "USD 2.1000/question" in report and "s/question" in report
+    assert "USD 2.0000" in report and "USD 2.0000/question" in report and "s/question" in report
 
 
 def test_no_cap_runs_every_row_and_totals_the_spend(tmp_path: Path) -> None:
     rows = [_row(id="a"), _row(id="b")]
-    replies = [_plan(usage=BIG), _submit("one", usage=BIG), _plan(usage=BIG), _submit("two", usage=BIG)]
+    replies = [_submit("one", usage=BIG), _submit("two", usage=BIG)]
     report, summary = _run_rows(rows, replies, {}, log=tmp_path / "h.jsonl")
     assert summary["questions"] == 2 and summary["stopped"] is False
-    assert summary["dollars"] == pytest.approx(4.20)
+    assert summary["dollars"] == pytest.approx(4.00)
     assert "## b" in report and "STOPPED" not in report
 
 
@@ -191,7 +194,7 @@ def test_shipped_question_set_loads_and_names_real_tools() -> None:
 
 def test_a_crashing_row_fails_and_the_run_continues_with_partial_reports(tmp_path: Path) -> None:
     rows = [_row(id="boom"), _row(id="fine")]
-    claude = FakeClaude([RuntimeError("bug in the bot"), _plan(), _submit("ok")])
+    claude = FakeClaude([RuntimeError("bug in the bot"), _submit("ok")])
     data = FakeDataServer()
     partials: list[str] = []
     report, summary = run_eval(
@@ -210,10 +213,24 @@ def test_a_crashing_row_fails_and_the_run_continues_with_partial_reports(tmp_pat
     assert len(partials) == 2 and "## boom" in partials[0] and "## fine" not in partials[0]
 
 
-def test_report_names_the_model_that_answered_each_question(tmp_path: Path) -> None:
-    simple = make_message([{"type": "text", "text": json.dumps({"calls": [], "depth": "simple"})}])
+def test_report_names_the_model_and_rounds_for_each_question(tmp_path: Path) -> None:
     rows = [_row(id="a"), _row(id="b")]
-    report, summary = _run_rows(rows, [simple, _submit("one"), _plan(), _submit("two")], {}, log=tmp_path / "m.jsonl")
-    assert "| answered by claude-haiku-5-5" in report and "| answered by claude-sonnet-5-5" in report
-    assert summary["fast_answers"] == 1
-    assert "1 of 2 answered by the fast model" in summary_line(summary)
+    stock = {"/api/v1/equipment/stock": {"data": []}}
+    replies = [_submit("one"), _fetch(("core_equipment_stock", {})), _submit("two")]
+    report, summary = _run_rows(rows, replies, stock, log=tmp_path / "m.jsonl")
+    assert report.count("| answered by claude-sonnet-5-5") == 2
+    assert "| 1 model round(s) |" in report and "| 2 model round(s) |" in report
+    assert "fast_answers" not in summary and "fast model" not in summary_line(summary)
+
+
+def test_expected_tool_that_failed_does_not_pass(tmp_path: Path) -> None:
+    """A call that came back 4xx proves nothing about the answer, so it cannot satisfy expect_tools_any."""
+    row = _row(expect_tools_any=["core_equipment_stock"])
+    replies = [_fetch(("core_equipment_stock", {})), _submit("no idea")]
+    failed, _ = _run_rows(
+        [row], list(replies), {"/api/v1/equipment/stock": (400, {"title": "Bad Request"})}, log=tmp_path / "x.jsonl"
+    )
+    assert "## r1 — FAIL" in failed and "none of the expected tools ran: core_equipment_stock" in failed
+
+    passed, _ = _run_rows([row], list(replies), {"/api/v1/equipment/stock": {"data": []}}, log=tmp_path / "y.jsonl")
+    assert "## r1 — PASS" in passed

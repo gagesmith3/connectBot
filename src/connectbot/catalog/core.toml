@@ -1,7 +1,7 @@
 # Connect Core API read endpoints (/api/v1 on 9090): live state, as it is right now.
 # Parameter names must be ones Core lists as allowed (pins/core_routes.json).
 # A list route without page/perPage returns every row; /studhub/lots and
-# /livewire/spools page at most 200 rows (use code execution to read every page).
+# /livewire/spools page at most 200 rows.
 
 [[entry]]
 name = "core_health"

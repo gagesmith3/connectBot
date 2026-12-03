@@ -1,63 +1,71 @@
-"""The system prompt and the per-question user turn."""
+"""The system prompt (rules, then the map) and the per-question user turn."""
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from src.connectbot.catalog import load_catalog
 from src.connectbot.gate import for_user
-from src.connectbot.prompt import (
-    FETCH_MORE_TOOL,
-    REPORT_GAP_TOOL,
-    calls_schema,
-    more_turn,
-    planner_system,
-    system_prompt,
-    user_turn,
-)
-
-ENTRIES = load_catalog()[0]
+from src.connectbot.prompt import REPORT_GAP_TOOL, system_prompt, user_turn
+from src.connectbot.sign import load_sign_catalog
 
 
-def test_explainer_prompt_has_the_rules_and_no_date_or_tool_list() -> None:
-    text = system_prompt()[0]["text"]
+def _rules(sign: bool = False) -> str:
+    return str(system_prompt("THE MAP", load_sign_catalog() if sign else None)[0]["text"])
+
+
+def test_system_prompt_is_rules_then_map() -> None:
+    blocks = system_prompt("THE MAP")
+    assert [b["type"] for b in blocks] == ["text", "text"]
+    assert blocks[1]["text"] == "THE MAP" and "THE MAP" not in blocks[0]["text"]
+    assert system_prompt("THE MAP") == system_prompt("THE MAP")
+
+
+def test_rules_carry_the_facts_and_no_date_user_or_tool_list() -> None:
+    text = _rules()
     for phrase in (
-        "submit_answer",
-        "report_gap",
-        "fetch_more",
         "2025-01-21",
         "2025-01-24",
         "2026-04-01",
         "2015",
         "no sales target or quota",
         "can only read",
-        "in the same reply",
+        "in the same step",
+        "Read the map",
     ):
         assert phrase in text, phrase
     assert "2026-10-07" not in text and "U_" not in text
-    assert "core_equipment_stock(" not in text and "v2_sales_summary" not in text and "Not for:" not in text
+    assert "core_equipment_stock#1" in text  # the one example of a result key
+    assert "v2_sales_summary" not in text and "Not for:" not in text
 
 
-def test_planner_prompt_lists_only_offered_tools_and_is_stable() -> None:
-    assert planner_system(ENTRIES, False) == planner_system(list(reversed(ENTRIES)), False)
-    open_text = planner_system(ENTRIES, False)[0]["text"]
-    sales_text = planner_system(ENTRIES, True)[0]["text"]
-    assert "core_equipment_stock(" in open_text and "v2_sales_summary(" not in open_text
-    assert "v2_sales_summary(" in sales_text
-    assert "2026-10-07" not in open_text and "Already fetched" in open_text
+def test_rules_name_the_two_finishing_tools_and_not_the_old_ones() -> None:
+    text = _rules()
+    assert "submit_answer" in text and "report_gap" in text
+    assert "fetch_more" not in text and '"depth"' not in text and "planner" not in text.lower()
 
 
-def test_fetch_more_tool_takes_a_plain_need() -> None:
-    schema = FETCH_MORE_TOOL["input_schema"]
-    assert FETCH_MORE_TOOL["name"] == "fetch_more" and schema["required"] == ["need"]
-    assert schema["properties"]["need"]["type"] == "string"
+def test_rules_forbid_arithmetic_and_invented_figures() -> None:
+    text = _rules()
+    assert "Never add, subtract, average" in text and "side by side" in text
+    assert "Never estimate, recall or invent a number" in text
 
 
-def test_more_turn_lists_what_was_fetched_and_what_is_missing() -> None:
-    fetched = [{"tool": "core_equipment_stock", "params": {"type": "MACHINE"}, "status": 200, "rows": 3}]
-    text = more_turn("Question: stock and builds?", fetched, "open builds")
-    assert text.startswith("Question: stock and builds?")
-    assert 'core_equipment_stock {"type": "MACHINE"}' in text and "Still missing: open builds" in text
+def test_rules_say_to_stop_at_the_limit_and_to_retry_a_failed_call_once() -> None:
+    text = _rules()
+    assert "last round" in text and "answer with what you have" in text
+    assert "try once more" in text
+
+
+def test_sign_rules_only_when_a_sign_is_configured() -> None:
+    with_sign, without = _rules(sign=True), _rules()
+    assert "set_sign" in with_sign and "[sign#1]" in with_sign and "Halloween" in with_sign
+    assert "once per question" in with_sign
+    assert "set_sign" not in without and "Halloween" not in without
+    assert "not set up to control it" in without
+
+
+def test_rules_say_times_are_eastern() -> None:
+    assert "US Eastern" in _rules() and "never UTC" in _rules()
 
 
 def test_user_turn_carries_date_access_and_question() -> None:
@@ -71,20 +79,13 @@ def test_user_turn_carries_date_access_and_question() -> None:
     assert "not on the sales list" in other
 
 
+def test_user_turn_carries_earlier_exchanges() -> None:
+    now = datetime(2026, 10, 7, 14, 5)
+    text = user_turn("and last year?", for_user("U1", True, set()), now, [("quick shots this year?", "40 so far.")])
+    assert "Q: quick shots this year?\nA: 40 so far." in text and text.endswith("Question: and last year?")
+
+
 def test_report_gap_tool_shape() -> None:
     schema = REPORT_GAP_TOOL["input_schema"]
     assert REPORT_GAP_TOOL["name"] == "report_gap"
     assert set(schema["required"]) == {"asked", "missing", "would_need"}
-
-
-def test_planner_marks_each_question_simple_or_full() -> None:
-    schema = calls_schema(ENTRIES, False)
-    assert schema["properties"]["depth"]["enum"] == ["simple", "full"]
-    assert set(schema["required"]) == {"calls", "depth"}
-    text = planner_system(ENTRIES, False)[0]["text"]
-    assert '"depth"' in text and '"simple"' in text and '"full"' in text
-
-
-def test_explainer_is_told_times_are_eastern() -> None:
-    text = system_prompt()[0]["text"]
-    assert "US Eastern" in text and "never UTC" in text

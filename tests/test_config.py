@@ -81,13 +81,14 @@ def test_only_configured_notify_channels_are_kept(clean_env: pytest.MonkeyPatch)
 
 def test_claude_and_core_defaults(clean_env: pytest.MonkeyPatch) -> None:
     settings = BotSettings.from_env()
-    assert settings.planner_model == "claude-haiku-5-5"
     assert settings.claude_model == "claude-sonnet-5-5"
-    assert settings.claude_effort == "low"
-    assert settings.claude_max_rounds == 6
+    assert settings.claude_effort == "medium"
+    assert settings.claude_max_rounds == 5
+    assert settings.claude_max_tool_calls == 10
     assert settings.claude_deadline_seconds == 30.0
-    assert settings.claude_max_fetches == 3
-    assert settings.question_max_dollars == 0.10
+    assert settings.question_max_dollars == 0.15
+    for gone in ("planner_model", "fast_model", "claude_max_fetches"):
+        assert not hasattr(settings, gone), gone
     assert settings.core_base_url == "http://127.0.0.1:9090/api/v1"
     assert settings.core_api_key == ""
     assert settings.data_timeout_seconds == 15.0
@@ -122,7 +123,15 @@ def test_cli_settings_do_not_need_slack(clean_env: pytest.MonkeyPatch) -> None:
     assert settings.slack_bot_token == "" and settings.claude_model == "claude-sonnet-5-5"
 
 
-def test_fast_model_defaults_to_haiku_and_blank_turns_it_off(clean_env: pytest.MonkeyPatch) -> None:
-    assert BotSettings.from_env().fast_model == "claude-haiku-5-5"
-    clean_env.setenv("FAST_MODEL", "")
-    assert BotSettings.from_env().fast_model == ""
+def test_loop_limits_come_from_the_environment_and_are_checked(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("CLAUDE_MAX_TOOL_CALLS", "4")
+    clean_env.setenv("CLAUDE_MAX_ROUNDS", "3")
+    settings = BotSettings.from_env()
+    assert settings.claude_max_tool_calls == 4 and settings.claude_max_rounds == 3
+    clean_env.setenv("CLAUDE_MAX_TOOL_CALLS", "0")
+    with pytest.raises(ValueError, match="CLAUDE_MAX_TOOL_CALLS"):
+        BotSettings.from_env()
+    clean_env.setenv("CLAUDE_MAX_TOOL_CALLS", "4")
+    clean_env.setenv("CLAUDE_MAX_ROUNDS", "1")
+    with pytest.raises(ValueError, match="CLAUDE_MAX_ROUNDS"):
+        BotSettings.from_env()

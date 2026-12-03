@@ -150,15 +150,17 @@ def _quote_agent(tmp_path: Path) -> Any:
     data = FakeDataServer({"/api/v1/orders/quotes/Q-1": quote})
     claude = FakeClaude(
         [
-            make_message(  # the planner's reply
+            make_message(
                 [
                     {
-                        "type": "text",
-                        "text": json.dumps(
-                            {"calls": [{"tool": "core_orders_quote", "params": [{"name": "id", "value": "Q-1"}]}]}
-                        ),
+                        "type": "tool_use",
+                        "id": "toolu_1",
+                        "name": "core_orders_quote",
+                        "input": {"id": "Q-1"},
+                        "caller": {"type": "direct"},
                     }
-                ]
+                ],
+                stop_reason="tool_use",
             ),
             make_message(
                 [
@@ -218,14 +220,14 @@ def test_no_openrouter_in_runtime_config() -> None:
     assert "OPENROUTER" not in source and "OLLAMA" not in source
 
 
-def test_build_agent_adds_the_fast_explainer_unless_switched_off() -> None:
+def test_build_agent_uses_one_client_with_the_configured_model_and_effort() -> None:
     from src.connectbot.handlers import build_agent
 
     data = FakeDataServer()
-    on = build_agent(make_settings(), sdk=FakeClaude(), core=data.core(), v2=data.v2())
-    off = build_agent(make_settings(fast_model=""), sdk=FakeClaude(), core=data.core(), v2=data.v2())
-    assert on._fast is not None and on._fast.model == "claude-haiku-5-5" and on._fast.thinking is False
-    assert off._fast is None
+    agent = build_agent(make_settings(claude_effort="low"), sdk=FakeClaude(), core=data.core(), v2=data.v2())
+    assert agent._claude.model == "claude-sonnet-5-5" and agent._claude.effort == "low"
+    assert not hasattr(agent, "_planner") and not hasattr(agent, "_fast")
+    assert "## Areas" in agent._system[1]["text"]  # the real map is loaded
 
 
 def test_final_answer_is_never_overwritten_by_a_late_loading_frame() -> None:

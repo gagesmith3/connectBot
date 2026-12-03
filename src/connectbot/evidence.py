@@ -24,10 +24,6 @@ def dev_lines(dev_info: Mapping[str, Any]) -> list[str]:
         f"*Model:* {dev_info.get('model')} (effort {dev_info.get('effort')})",
         f"*Outcome:* {dev_info.get('outcome')} in {dev_info.get('rounds')} round(s), {dev_info.get('seconds')}s",
     ]
-    if dev_info.get("planner"):
-        lines[0] += f", planner {dev_info['planner']}"
-        if dev_info.get("depth"):
-            lines[0] += f" (marked it {dev_info['depth']})"
     timings = dev_info.get("timings")
     if timings:
         lines[1] += " (" + ", ".join(f"{step} {seconds}s" for step, seconds in timings.items()) + ")"

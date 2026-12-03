@@ -9,8 +9,16 @@ import anthropic
 import httpx
 import pytest
 
-from src.connectbot.claude_client import BETAS, ClaudeClient, ClaudeRequestError, ClaudeUnavailable
+from src.connectbot.claude_client import (
+    BETAS,
+    ClaudeBudgetReached,
+    ClaudeClient,
+    ClaudeRequestError,
+    ClaudeUnavailable,
+)
 from tests.conftest import FakeClaude, text_message
+
+TOOL = {"name": "t", "description": "d", "input_schema": {"type": "object"}}
 
 
 def _client(fake: FakeClaude, effort: str = "medium") -> ClaudeClient:
@@ -45,8 +53,8 @@ def test_cache_breakpoint_sits_on_the_system_prompt_not_the_request() -> None:
     """Every question ends in unique text, so a request-level marker writes an entry nobody reads."""
     fake = FakeClaude([text_message("hello"), text_message("hello")])
     system = [{"type": "text", "text": "rules"}, {"type": "text", "text": "more rules"}]
-    for client in (_client(fake), ClaudeClient(fake, model="claude-haiku-5-5", effort="low", thinking=False)):
-        client.create(system=system, messages=[{"role": "user", "content": "hi"}])
+    for client in (_client(fake), _client(fake, effort="low")):
+        client.create(system=system, messages=[{"role": "user", "content": "hi"}], tools=[TOOL])
     for sent in fake.requests:
         assert "cache_control" not in sent
         assert "cache_control" not in sent["system"][0]
@@ -54,19 +62,45 @@ def test_cache_breakpoint_sits_on_the_system_prompt_not_the_request() -> None:
     assert system == [{"type": "text", "text": "rules"}, {"type": "text", "text": "more rules"}]
 
 
-def test_planner_mode_turns_thinking_off_and_asks_for_json() -> None:
-    fake = FakeClaude([text_message('{"calls": []}')])
-    planner = ClaudeClient(fake, model="claude-haiku-5-5", effort="low", thinking=False, max_tokens=2000)
-    schema = {"type": "object", "properties": {}, "additionalProperties": False}
-    planner.create(
-        system=[{"type": "text", "text": "sys"}], messages=[{"role": "user", "content": "q"}], output_format=schema
+def test_every_request_uses_adaptive_thinking_and_sends_tools() -> None:
+    fake = FakeClaude([text_message("hello")])
+    ClaudeClient(fake, model="claude-sonnet-5-5", effort="low", max_tokens=4000).create(
+        system=[{"type": "text", "text": "sys"}], messages=[{"role": "user", "content": "q"}], tools=[TOOL]
     )
     sent = fake.requests[0]
-    assert sent["model"] == "claude-haiku-5-5" and sent["max_tokens"] == 2000
-    assert sent["thinking"] == {"type": "disabled"}
-    assert sent["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": schema}}
-    for absent in ("betas", "fallbacks", "tools", "container"):
+    assert sent["model"] == "claude-sonnet-5-5" and sent["max_tokens"] == 4000
+    assert sent["thinking"] == {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "error"}}
+    assert sent["output_config"] == {"effort": "low"}
+    assert sent["tools"] == [TOOL] and sent["betas"] == BETAS and sent["fallbacks"] == "default"
+    for absent in ("tool_choice", "container"):
         assert absent not in sent, absent
+
+
+def test_workspace_spend_limit_is_budget_reached() -> None:
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    message = "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01."
+    error = anthropic.BadRequestError(message, response=httpx.Response(400, request=request), body=None)
+    with pytest.raises(ClaudeBudgetReached):
+        _call(_client(FakeClaude([error])))
+
+
+def test_tier_spend_cap_is_budget_reached() -> None:
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    body = {
+        "type": "error",
+        "error": {"type": "rate_limit_error", "details": {"error_code": "enforced_spend_limit_reached"}},
+    }
+    error = anthropic.RateLimitError("limit", response=httpx.Response(429, request=request), body=body)
+    with pytest.raises(ClaudeBudgetReached):
+        _call(_client(FakeClaude([error])))
+
+
+def test_an_ordinary_bad_request_or_rate_limit_is_not_budget_reached() -> None:
+    with pytest.raises(ClaudeRequestError) as bad:
+        _call(_client(FakeClaude([_status_error(anthropic.BadRequestError, 400)])))
+    assert not isinstance(bad.value, ClaudeBudgetReached)
+    with pytest.raises(ClaudeUnavailable):
+        _call(_client(FakeClaude([_status_error(anthropic.RateLimitError, 429)])))
 
 
 def _status_error(cls: type[anthropic.APIStatusError], status: int) -> anthropic.APIStatusError:

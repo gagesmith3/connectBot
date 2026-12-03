@@ -39,13 +39,11 @@ class BotSettings:
         ssl_key_file: str | None = None,
         anthropic_api_key: str = "",
         claude_model: str = "claude-sonnet-5-5",
-        claude_effort: str = "low",
-        claude_max_rounds: int = 6,
+        claude_effort: str = "medium",
+        claude_max_rounds: int = 5,
+        claude_max_tool_calls: int = 10,
         claude_deadline_seconds: float = 30.0,
-        claude_max_fetches: int = 3,
-        question_max_dollars: float = 0.10,
-        planner_model: str = "claude-haiku-5-5",
-        fast_model: str = "claude-haiku-5-5",
+        question_max_dollars: float = 0.15,
         core_base_url: str = "http://127.0.0.1:9090/api/v1",
         core_api_key: str = "",
         data_timeout_seconds: float = 15.0,
@@ -79,12 +77,14 @@ class BotSettings:
         if claude_effort not in EFFORT_LEVELS:
             raise ValueError(f"CLAUDE_EFFORT must be one of {', '.join(EFFORT_LEVELS)}")
         self.claude_effort = claude_effort
+        if claude_max_rounds < 2:
+            raise ValueError("CLAUDE_MAX_ROUNDS must be at least 2 (one round to fetch, one to answer)")
         self.claude_max_rounds = claude_max_rounds
+        if claude_max_tool_calls < 1:
+            raise ValueError("CLAUDE_MAX_TOOL_CALLS must be at least 1")
+        self.claude_max_tool_calls = claude_max_tool_calls  # endpoint calls per question
         self.claude_deadline_seconds = claude_deadline_seconds
-        self.claude_max_fetches = claude_max_fetches
         self.question_max_dollars = question_max_dollars
-        self.planner_model = planner_model
-        self.fast_model = fast_model
         self.slack_native_tables = slack_native_tables
         self.core_base_url = core_base_url.rstrip("/")
         self.core_api_key = core_api_key
@@ -168,14 +168,11 @@ class BotSettings:
         ssl_key_file = os.getenv("SSL_KEY_FILE")
         anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
         claude_model = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5"
-        claude_effort = os.getenv("CLAUDE_EFFORT", "low").strip().lower() or "low"
-        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "6"))
+        claude_effort = os.getenv("CLAUDE_EFFORT", "medium").strip().lower() or "medium"
+        claude_max_rounds = int(os.getenv("CLAUDE_MAX_ROUNDS", "5"))
+        claude_max_tool_calls = int(os.getenv("CLAUDE_MAX_TOOL_CALLS", "10"))
         claude_deadline_seconds = float(os.getenv("CLAUDE_DEADLINE_SECONDS", "30"))
-        claude_max_fetches = int(os.getenv("CLAUDE_MAX_FETCHES", "3"))
-        question_max_dollars = float(os.getenv("QUESTION_MAX_DOLLARS", "0.10"))
-        planner_model = os.getenv("PLANNER_MODEL", "claude-haiku-5-5").strip() or "claude-haiku-5-5"
-        # Blank turns the fast explainer off: every answer then comes from CLAUDE_MODEL.
-        fast_model = os.getenv("FAST_MODEL", "claude-haiku-5-5").strip()
+        question_max_dollars = float(os.getenv("QUESTION_MAX_DOLLARS", "0.15"))
         core_base_url = os.getenv("CORE_BASE_URL", "http://127.0.0.1:9090/api/v1").strip()
         core_api_key = os.getenv("CORE_API_KEY", "").strip()
         data_timeout_seconds = float(os.getenv("DATA_TIMEOUT_SECONDS", "15"))
@@ -213,11 +210,9 @@ class BotSettings:
             claude_model=claude_model,
             claude_effort=claude_effort,
             claude_max_rounds=claude_max_rounds,
+            claude_max_tool_calls=claude_max_tool_calls,
             claude_deadline_seconds=claude_deadline_seconds,
-            claude_max_fetches=claude_max_fetches,
             question_max_dollars=question_max_dollars,
-            planner_model=planner_model,
-            fast_model=fast_model,
             core_base_url=core_base_url,
             core_api_key=core_api_key,
             data_timeout_seconds=data_timeout_seconds,

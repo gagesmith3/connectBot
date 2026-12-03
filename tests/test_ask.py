@@ -22,10 +22,13 @@ def _submit(body: str, **extra: Any) -> Any:
     return make_message([block], stop_reason="tool_use")
 
 
-def _plan(*tools: str) -> Any:
-    """The planner's reply: the calls to make, as JSON text."""
-    calls = [{"tool": tool, "params": []} for tool in tools]
-    return make_message([{"type": "text", "text": json.dumps({"calls": calls})}])
+def _fetch(*tools: str) -> Any:
+    """A model reply that asks for endpoint calls."""
+    blocks = [
+        {"type": "tool_use", "id": f"toolu_f{n}", "name": tool, "input": {}, "caller": {"type": "direct"}}
+        for n, tool in enumerate(tools)
+    ]
+    return make_message(blocks, stop_reason="tool_use")
 
 
 @pytest.fixture
@@ -48,7 +51,7 @@ def test_ask_cli_runs_without_slack(
 ) -> None:
     claude, data = wired
     claude.replies += [
-        _plan("core_equipment_stock"),
+        _fetch("core_equipment_stock"),
         _submit(
             "You said $5,000; 7 in stock.",
             kpis=[
@@ -75,7 +78,7 @@ def test_show_money_prints_amounts(
     wired: tuple[FakeClaude, FakeDataServer], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     claude, _ = wired
-    claude.replies += [_plan(), _submit("You said $5,000.")]
+    claude.replies += [_submit("You said $5,000.")]
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("", encoding="utf-8")
 
@@ -90,13 +93,25 @@ def test_channel_flag_and_user_set_the_audience(
     monkeypatch.setenv("SALES_ACCESS_USERS", "U_SALES")
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("", encoding="utf-8")
-    claude.replies += [_plan(), _submit("hi"), _plan(), _submit("hi")]
+    claude.replies += [_submit("hi"), _submit("hi")]
 
     ask.main(["sales today?", "--user", "U_SALES", "--env-file", str(empty_env)])
     ask.main(["sales today?", "--user", "U_SALES", "--channel", "--env-file", str(empty_env)])
 
-    dm_plan, channel_plan = (json.dumps(claude.requests[i]["output_config"]["format"]) for i in (0, 2))
-    assert "v2_sales_summary" in dm_plan and "v2_sales_summary" not in channel_plan
+    dm_tools, channel_tools = ({tool["name"] for tool in claude.requests[i]["tools"]} for i in (0, 1))
+    assert "v2_sales_summary" in dm_tools and "v2_sales_summary" not in channel_tools
+
+
+def test_effort_flag_overrides_the_setting(wired: tuple[FakeClaude, FakeDataServer], tmp_path: Path) -> None:
+    claude, _ = wired
+    empty_env = tmp_path / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
+    claude.replies += [_submit("hi"), _submit("hi")]
+
+    ask.main(["hi", "--env-file", str(empty_env)])
+    ask.main(["hi", "--effort", "low", "--env-file", str(empty_env)])
+
+    assert [r["output_config"]["effort"] for r in claude.requests] == ["medium", "low"]
 
 
 def test_eval_mode_passes_the_spend_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

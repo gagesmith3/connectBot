@@ -24,6 +24,19 @@ def mask_dollars(text: str) -> str:
     return _DOLLARS.sub("$[masked]", text)
 
 
+def _masked_request(request: dict[str, Any]) -> dict[str, Any]:
+    params = request.get("params")
+    shown = (
+        {k: mask_dollars(v) if isinstance(v, str) else v for k, v in params.items()} if isinstance(params, dict) else {}
+    )
+    return {
+        "round": request.get("round"),
+        "tool": request.get("tool"),
+        "params": shown,
+        "status": request.get("status"),
+    }
+
+
 class QuestionLog:
     def __init__(self, path: str) -> None:
         self._path = Path(path)
@@ -42,10 +55,10 @@ class QuestionLog:
         seconds: float,
         spend: dict[str, Any] | None = None,
         timings: dict[str, float] | None = None,
-        explainer: str | None = None,
+        model: str | None = None,
         body_chars: int | None = None,
-        fetches: int | None = None,
-        trail: list[list[str]] | None = None,
+        rounds: int | None = None,
+        requests: list[dict[str, Any]] | None = None,
     ) -> None:
         line = {
             "ts": datetime.now().isoformat(timespec="seconds"),
@@ -61,14 +74,16 @@ class QuestionLog:
         if spend:
             for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "dollars"):
                 line[key] = spend.get(key)
-        if explainer:
-            line["explainer"] = explainer
+        if model:
+            line["model"] = model
         if body_chars is not None:
             line["body_chars"] = body_chars
-        if fetches is not None:
-            line["fetches"] = fetches
-        if trail is not None:
-            line["trail"] = trail  # tool names per fetch round: which trails questions follow
+        if rounds is not None:
+            line["rounds"] = rounds
+        if requests is not None:
+            # Every endpoint call the model asked for, with its parameters and how it ended:
+            # which trails questions follow, and which parameter values go wrong. Never a response.
+            line["requests"] = [_masked_request(request) for request in requests]
         for step, step_seconds in (timings or {}).items():
             line[f"{step}_s"] = round(step_seconds, 2)
         try:

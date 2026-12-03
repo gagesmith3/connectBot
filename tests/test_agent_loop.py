@@ -1,4 +1,5 @@
-"""The agent: Haiku plans the calls, code fetches them, Sonnet explains. Fakes only."""
+"""The agent: one Claude conversation that calls endpoints as tools, reads the gated
+results and answers. Fakes only."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import anthropic
 import httpx
 import pytest
 
+from src.connectbot import agent_loop
 from src.connectbot.agent_loop import Agent, AgentResult
 from src.connectbot.catalog import load_catalog
 from src.connectbot.claude_client import ClaudeClient
@@ -26,29 +28,25 @@ NOW = datetime(2026, 10, 7, 14, 5)
 OPEN = for_user("U_OPEN", True, {"U_SALES"})
 SALES = for_user("U_SALES", True, {"U_SALES"})
 STOCK = {"data": [{"name": "QUICKSHOT", "spec": "STD", "type": "MACHINE", "units": 3}], "meta": {"total": 1}}
+BUILDS = {"data": [{"ref": "B1"}], "meta": {"total": 1}}
+REPAIRS = {"data": [{"ref": "EREP-242", "customer": "SHILO"}], "meta": {"total": 1}}
+HEADERS = {"data": [{"name": "NATIONAL_3"}], "meta": {"total": 1}}
 USAGE = {"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+ROUND_DOLLARS = (1000 * 2.0 + 100 * 10.0) / 1_000_000  # one Sonnet round at USAGE
 
 
-def _calls(*calls: tuple[str, dict[str, Any]]) -> dict[str, Any]:
-    return {"calls": [{"tool": t, "params": [{"name": k, "value": str(v)} for k, v in p.items()]} for t, p in calls]}
-
-
-def plan(*calls: tuple[str, dict[str, Any]]) -> Any:
-    return make_message([{"type": "text", "text": json.dumps(_calls(*calls))}], usage=USAGE)
-
-
-def tool_use(name: str, tool_input: dict[str, Any], use_id: str) -> dict[str, Any]:
-    return {"type": "tool_use", "id": use_id, "name": name, "input": tool_input}
+def call(use_id: str, tool: str, **params: Any) -> dict[str, Any]:
+    return {"type": "tool_use", "id": use_id, "name": tool, "input": params}
 
 
 def submit(use_id: str = "toolu_submit", **spec: Any) -> dict[str, Any]:
     body = {"layout": "prose", "headline": "Done", "status": "answered"}
     body.update(spec)
-    return tool_use("submit_answer", body, use_id)
+    return call(use_id, "submit_answer", **body)
 
 
-def more(use_id: str, need: str) -> dict[str, Any]:
-    return tool_use("fetch_more", {"need": need}, use_id)
+def gap(use_id: str = "toolu_gap") -> dict[str, Any]:
+    return call(use_id, "report_gap", asked="a", missing="b", would_need="c")
 
 
 def msg(*blocks: dict[str, Any], stop: str = "tool_use") -> Any:
@@ -56,20 +54,23 @@ def msg(*blocks: dict[str, Any], stop: str = "tool_use") -> Any:
 
 
 class Harness:
-    def __init__(self, tmp_path: Path, replies: list[Any], fast: bool = False, **settings: Any) -> None:
+    def __init__(self, tmp_path: Path, replies: list[Any], **settings: Any) -> None:
         self.claude = FakeClaude(replies)
         self.data = FakeDataServer()
+        self.data.routes["/api/v1/equipment/stock"] = STOCK
+        self.data.routes["/api/v1/equipment/builds"] = BUILDS
+        self.data.routes["/api/v1/equipment/repairs"] = REPAIRS
+        self.data.routes["/api/v1/heading/headers"] = HEADERS
         self.log_path = tmp_path / "questions.jsonl"
         self.agent = Agent(
-            planner=ClaudeClient(self.claude, model="claude-haiku-5-5", effort="low", thinking=False, max_tokens=2000),
-            claude=ClaudeClient(self.claude, model="claude-sonnet-5-5", effort="low"),
-            fast=ClaudeClient(self.claude, model="claude-haiku-5-5", effort="low", thinking=False) if fast else None,
+            claude=ClaudeClient(self.claude, model="claude-sonnet-5-5", effort="medium"),
             core=self.data.core(),
             v2=self.data.v2(),
             entries=ENTRIES,
             settings=make_settings(**settings),
             question_log=QuestionLog(str(self.log_path)),
             clock=lambda: NOW,
+            map_text="THE MAP",
         )
 
     def ask(
@@ -77,11 +78,15 @@ class Harness:
     ) -> AgentResult:
         return self.agent.answer(question, audience, history or [])
 
-    def explain_prompt(self, index: int = 1) -> str:
-        return str(self.claude.requests[index]["messages"][0]["content"])
-
-    def last_results(self, request_index: int) -> list[dict[str, Any]]:
+    def results(self, request_index: int) -> list[dict[str, Any]]:
+        """The tool results (and any closing text) the bot sent before Claude request N."""
         return list(self.claude.requests[request_index]["messages"][-1]["content"])
+
+    def result(self, request_index: int, position: int = 0) -> dict[str, Any]:
+        return self.results(request_index)[position]
+
+    def paths(self) -> list[str]:
+        return [r.url.path for r in self.data.requests]
 
     def log_lines(self) -> list[dict[str, Any]]:
         return [json.loads(line) for line in self.log_path.read_text(encoding="utf-8").splitlines()]
@@ -92,173 +97,424 @@ def _text(result: AgentResult) -> str:
 
 
 KPI = {"source": "core_equipment_stock#1", "field": "data.0.units", "label": "Quick Shots", "format": "int"}
+STOCK_CALL = call("toolu_1", "core_equipment_stock")
+ANSWER = msg(submit(layout="quick", headline="In stock", kpis=[KPI]))
 
 
-def test_plan_fetch_explain_renders_from_evidence(tmp_path: Path) -> None:
-    replies = [plan(("core_equipment_stock", {})), msg(submit(layout="quick", headline="In stock", kpis=[KPI]))]
-    h = Harness(tmp_path, replies)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
+# --- the request Claude gets ----------------------------------------------------------
+
+
+def test_fetch_then_answer_renders_from_evidence(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), ANSWER])
     result = h.ask("machines in stock?")
 
-    assert result.outcome == "answered" and result.tools_called == ["core_equipment_stock"]
+    assert result.outcome == "answered"
+    assert result.tools_called == ["core_equipment_stock"] and result.tools_ok == ["core_equipment_stock"]
     assert "*Quick Shots*\\n3" in _text(result)
-    planner, explainer = h.claude.requests
-    assert planner["model"] == "claude-haiku-5-5" and planner["thinking"] == {"type": "disabled"}
-    assert planner["output_config"]["format"]["type"] == "json_schema" and "tools" not in planner
-    assert "core_equipment_stock(" in planner["system"][0]["text"]
-    assert explainer["model"] == "claude-sonnet-5-5"
-    assert "core_equipment_stock(" not in json.dumps(explainer["system"]) + json.dumps(explainer["tools"])
-    assert {t["name"] for t in explainer["tools"]} == {"submit_answer", "report_gap", "fetch_more"}
-    prompt = h.explain_prompt()
-    assert "[core_equipment_stock#1]" in prompt and '"QUICKSHOT"' in prompt and "machines in stock?" in prompt
+    note = h.result(1)
+    assert note["tool_use_id"] == "toolu_1" and not note.get("is_error")
+    assert note["content"].startswith("[core_equipment_stock#1]") and '"QUICKSHOT"' in note["content"]
 
 
-def test_several_planned_calls_all_fetch_and_extra_calls_are_dropped(tmp_path: Path) -> None:
-    calls = [("core_studhub_lots", {"perPage": n}) for n in range(1, 9)]
-    h = Harness(tmp_path, [plan(*calls), msg(submit())])
-    h.data.routes["/api/v1/studhub/lots"] = {"data": [], "meta": {"total": 0}}
-    result = h.ask("lots eight ways")
-    assert len(h.data.requests) == 6 and len(result.tools_called) == 6
-    assert "core_studhub_lots#6" in h.explain_prompt() and "core_studhub_lots#7" not in h.explain_prompt()
+def test_first_request_offers_endpoint_tools_and_the_map(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(submit(headline="Hello"))])
+    h.ask("hi")
+    request = h.claude.requests[0]
+    names = [t["name"] for t in request["tools"]]
+    assert {"core_studhub_parts", "core_equipment_stock", "submit_answer", "report_gap"} <= set(names)
+    assert "fetch_more" not in names and "set_sign" not in names
+    assert names[-2:] == ["submit_answer", "report_gap"]
+    assert request["model"] == "claude-sonnet-5-5" and request["thinking"]["type"] == "adaptive"
+    assert request["output_config"] == {"effort": "medium"}
+    assert "tool_choice" not in request and not any("strict" in t for t in request["tools"])
+    assert [block["text"] for block in request["system"]][1] == "THE MAP"
+    assert "cache_control" in request["system"][-1] and "cache_control" not in request["system"][0]
+    assert request["messages"][0]["content"].endswith("Question: hi")
+    stock = next(t for t in request["tools"] if t["name"] == "core_studhub_inventory")
+    assert "partId" in stock["input_schema"]["properties"]
+    assert "Exact part id" in stock["input_schema"]["properties"]["partId"]["description"]
 
 
-def test_the_same_call_twice_in_one_plan_runs_once(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(*[("core_equipment_stock", {})] * 3), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("stock stock stock")
-    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
-
-
-def test_planned_unoffered_tool_never_runs(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(("v2_sales_summary", {})), msg(submit())])
+def test_non_sales_asker_is_not_offered_sales_tools(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(submit()), msg(submit())])
     h.ask("sales today?", OPEN)
-    assert h.data.requests == []
-    assert "not offered" in h.explain_prompt()
-    schema = json.dumps(h.claude.requests[0]["output_config"]["format"]["schema"])
-    assert "v2_sales_summary" not in schema and "v2_sales_summary" not in h.claude.requests[0]["system"][0]["text"]
+    h.ask("sales today?", SALES)
+    open_names = {t["name"] for t in h.claude.requests[0]["tools"]}
+    sales_names = {t["name"] for t in h.claude.requests[1]["tools"]}
+    assert "v2_sales_summary" not in open_names and "v2_sales_summary" in sales_names
+    assert "v2_sales_summary" not in json.dumps(h.claude.requests[0]["tools"])
 
 
-def test_bad_params_are_refused_without_http(tmp_path: Path) -> None:
-    replies = [plan(("core_equipment_serial", {"bogus": 1}), ("core_studhub_lots", {"perPage": "lots"})), msg(submit())]
+def test_no_data_question_answers_in_one_round(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(submit(headline="Hello"))])
+    result = h.ask("hi")
+    assert h.data.requests == [] and result.text.startswith("Hello") and len(h.claude.requests) == 1
+
+
+def test_a_text_reply_without_tools_is_the_answer(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [text_message("I can only read records.")])
+    result = h.ask("delete lot 5")
+    assert result.outcome == "answered" and "only read records" in result.text
+
+
+# --- calls in one reply, and a second step ----------------------------------------------
+
+
+def test_two_calls_in_one_reply_run_and_return_in_one_message(tmp_path: Path) -> None:
+    both = msg(call("toolu_a", "core_equipment_builds"), call("toolu_b", "core_equipment_stock"))
+    h = Harness(tmp_path, [both, msg(submit())])
+    result = h.ask("stock and builds?")
+    assert sorted(h.paths()) == ["/api/v1/equipment/builds", "/api/v1/equipment/stock"]
+    results = h.results(1)
+    assert [r["tool_use_id"] for r in results] == ["toolu_a", "toolu_b"]
+    assert results[0]["content"].startswith("[core_equipment_builds#1]")
+    assert results[1]["content"].startswith("[core_equipment_stock#1]")
+    assert all(r["type"] == "tool_result" for r in results)
+    assert result.tools_called == ["core_equipment_builds", "core_equipment_stock"]
+
+
+def test_second_round_can_use_the_first_rounds_result(tmp_path: Path) -> None:
+    replies = [
+        msg(call("toolu_1", "core_studhub_parts", q="6-32 X 7/8")),
+        msg(call("toolu_2", "core_studhub_inventory", partId="2-CDS200007")),
+        msg(submit()),
+    ]
     h = Harness(tmp_path, replies)
-    h.ask("serial?")
-    assert h.data.requests == []
-    prompt = h.explain_prompt()
-    assert "unknown parameter" in prompt and "perPage" in prompt
+    h.data.routes["/api/v1/studhub/parts"] = {"data": [{"partId": "2-CDS200007", "description": "6-32 X 7/8"}]}
+    h.data.routes["/api/v1/studhub/inventory"] = {"data": [{"partId": "2-CDS200007", "qtyOnHand": 4000}], "meta": {}}
+    result = h.ask("how many 6-32 X 7/8 do we have")
+    assert result.outcome == "answered"
+    assert h.data.requests[0].url.params.get("q") == "6-32 X 7/8"
+    assert h.data.requests[1].url.params.get("partId") == "2-CDS200007"
+    assert "2-CDS200007" in h.result(1)["content"] and "4000" in h.result(2)["content"]
+    assert result.dev_info["rounds"] == 3 and result.dev_info["endpoint_calls"] == 2
 
 
-def test_param_values_take_catalogue_types(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(("core_studhub_lots", {"perPage": "50", "q": ""})), msg(submit())])
-    h.data.routes["/api/v1/studhub/lots"] = {"data": [], "meta": {"total": 0}}
-    h.ask("lots?")
-    assert h.data.requests[0].url.params.get("perPage") == "50"
-    assert "q" not in h.data.requests[0].url.params  # blank values are dropped
+def test_requests_are_append_only_and_the_reply_goes_back_whole(tmp_path: Path) -> None:
+    thinking = {"type": "thinking", "thinking": "", "signature": "sig-abc"}
+    h = Harness(tmp_path, [msg(thinking, STOCK_CALL), msg(call("toolu_2", "core_equipment_builds")), msg(submit())])
+    h.ask("stock and builds?")
+    for earlier, later in itertools.pairwise(h.claude.requests):
+        assert later["messages"][: len(earlier["messages"])] == earlier["messages"]
+    assert len({json.dumps(r["system"]) for r in h.claude.requests}) == 1
+    assert len({json.dumps(r["tools"]) for r in h.claude.requests}) == 1
+    echoed = h.claude.requests[1]["messages"][1]["content"]
+    assert echoed[0].type == "thinking" and echoed[0].signature == "sig-abc" and echoed[1].type == "tool_use"
 
 
-def test_core_400_allowed_list_reaches_the_explainer(tmp_path: Path) -> None:
-    problem = {"title": "Bad Request", "detail": "Unknown query parameter(s): x", "allowed": ["q"]}
-    h = Harness(tmp_path, [plan(("core_equipment_parts", {"q": "bracket"})), msg(submit())])
-    h.data.routes["/api/v1/equipment/parts"] = (400, problem)
-    h.ask("part number for the bracket?")
-    assert '"allowed": ["q"]' in h.explain_prompt() and '"status": 400' in h.explain_prompt()
+# --- Review focus 1: an answer beside a fetch ---------------------------------------------
+
+
+def test_submit_beside_a_fetch_is_sent_back(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL, submit("toolu_s", headline="Guessing")), ANSWER])
+    result = h.ask("machines in stock?")
+    first, second = h.results(1)
+    assert first["tool_use_id"] == "toolu_1" and first["content"].startswith("[core_equipment_stock#1]")
+    assert second["tool_use_id"] == "toolu_s" and second["is_error"] is True
+    assert second["content"] == agent_loop.SUBMIT_AFTER_READING
+    assert "Guessing" not in result.text and "*Quick Shots*\\n3" in _text(result)
+
+
+# --- Review focus 2: the last round ---------------------------------------------------------
+
+
+def test_the_round_before_last_is_told_to_answer(tmp_path: Path) -> None:
+    replies = [msg(STOCK_CALL), msg(call("toolu_2", "core_equipment_builds")), ANSWER]
+    h = Harness(tmp_path, replies, claude_max_rounds=3)
+    result = h.ask("stock then builds")
+    assert all(block["type"] == "tool_result" for block in h.results(1))
+    closing = h.results(2)
+    assert closing[0]["type"] == "tool_result" and closing[-1] == {"type": "text", "text": agent_loop.LAST_ROUND}
+    assert result.outcome == "answered"
+
+
+def test_a_fetch_on_the_last_round_is_never_sent(tmp_path: Path) -> None:
+    replies = [msg(STOCK_CALL), msg(gap()), msg(call("toolu_3", "core_equipment_builds"))]
+    h = Harness(tmp_path, replies, claude_max_rounds=3)
+    result = h.ask("stock then builds")
+    assert h.paths() == ["/api/v1/equipment/stock"]
+    assert result.outcome == "error" and "too long" in result.text
+    assert result.dev_info["calls"][-1]["status"] == "limit"
+
+
+def test_round_cap_ends_the_question(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(gap()), msg(gap()), msg(gap())], claude_max_rounds=2)
+    result = h.ask("loop")
+    assert len(h.claude.requests) == 2
+    assert result.outcome == "error" and "too long" in result.text
+
+
+def test_an_invented_number_on_the_last_round_goes_out_labelled(tmp_path: Path) -> None:
+    bad = submit(headline="You are on track for the quota of $39,800")
+    h = Harness(tmp_path, [msg(gap()), msg(bad)], claude_max_rounds=2)
+    result = h.ask("are we on quota?")
+    assert UNGROUNDED in result.text and result.outcome != "error"
+
+
+# --- Review focus 3: one failed call among several -------------------------------------------
+
+
+def test_one_failed_call_does_not_lose_the_others(tmp_path: Path) -> None:
+    three = msg(
+        call("toolu_a", "core_equipment_builds"),
+        call("toolu_b", "core_equipment_stock"),
+        call("toolu_c", "core_equipment_repairs"),
+    )
+    h = Harness(tmp_path, [three, ANSWER])
+    h.data.routes["/api/v1/equipment/builds"] = (500, {"title": "Server Error"})
+    h.data.routes["/api/v1/equipment/repairs"] = httpx.ReadTimeout("slow")
+    result = h.ask("everything about equipment")
+    results = h.results(1)
+    assert [r["tool_use_id"] for r in results] == ["toolu_a", "toolu_b", "toolu_c"]
+    assert [bool(r.get("is_error")) for r in results] == [True, False, True]
+    assert '"status": 500' in results[0]["content"] and '"error": "timeout"' in results[2]["content"]
+    assert list(result.evidence) == ["core_equipment_stock#1"]
+    assert result.tools_ok == ["core_equipment_stock"]
+    assert sorted(result.tools_called) == ["core_equipment_builds", "core_equipment_repairs", "core_equipment_stock"]
+
+
+def test_a_client_that_raises_is_an_error_result_not_a_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL, call("toolu_2", "core_equipment_builds")), msg(submit())])
+
+    real_get = h.agent._core.get
+
+    def flaky(path: str, params: Any = None) -> Any:
+        if path.endswith("/stock"):
+            raise RuntimeError("boom")
+        return real_get(path, params)
+
+    monkeypatch.setattr(h.agent._core, "get", flaky)
+    result = h.ask("stock and builds?")
+    first, second = h.results(1)
+    assert first["is_error"] is True and '"error": "failed"' in first["content"]
+    assert second["content"].startswith("[core_equipment_builds#1]")
+    assert result.outcome == "answered"
 
 
 def test_source_down_still_answers(tmp_path: Path) -> None:
     replies = [
-        plan(("core_heading_planning", {})),
+        msg(call("toolu_1", "core_heading_planning")),
         msg(submit(headline="Heading data is unavailable", status="no_data")),
     ]
     h = Harness(tmp_path, replies)
     h.data.routes["/api/v1/heading/planning"] = httpx.ConnectError("refused")
     result = h.ask("how's heading?")
-    assert '"error": "unavailable"' in h.explain_prompt()
+    assert '"error": "unavailable"' in h.result(1)["content"] and h.result(1)["is_error"] is True
     assert result.outcome == "no_data" and "Heading data is unavailable" in result.text
+    assert result.tools_ok == []
 
 
-def test_fetch_more_stops_at_the_fetch_limit(tmp_path: Path) -> None:
+def test_core_400_allowed_list_reaches_the_model(tmp_path: Path) -> None:
+    problem = {"title": "Bad Request", "detail": "Unknown query parameter(s): x", "allowed": ["q"]}
+    h = Harness(tmp_path, [msg(call("toolu_1", "core_equipment_parts", q="bracket")), msg(submit())])
+    h.data.routes["/api/v1/equipment/parts"] = (400, problem)
+    h.ask("part number for the bracket?")
+    note = h.result(1)
+    assert '"allowed": ["q"]' in note["content"] and '"status": 400' in note["content"] and note["is_error"] is True
+
+
+# --- Review focus 4: tools and values the asker may not use -----------------------------------
+
+
+def test_guessed_sales_tool_is_refused_without_a_request(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_summary")), msg(submit())])
+    result = h.ask("sales today?", OPEN)
+    assert h.data.requests == []
+    note = h.result(1)
+    assert note["is_error"] is True and "not offered" in note["content"]
+    assert result.tools_called == [] and result.dev_info["calls"][0]["status"] == "refused"
+
+
+def test_sales_only_value_is_refused_for_open_asker(tmp_path: Path) -> None:
+    items = {"from": "2026-01-01", "to": "2026-10-07", "sort": "amount"}
+    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **items)), msg(submit())])
+    h.ask("top items by revenue?", OPEN)
+    assert h.data.requests == []
+    assert "sales access" in h.result(1)["content"] and h.result(1)["is_error"] is True
+
+    h2 = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **items)), msg(submit())])
+    h2.data.routes["/v2/sales/items"] = {"data": []}
+    h2.ask("top items by revenue?", SALES)
+    assert [r.url.params.get("sort") for r in h2.data.requests] == ["amount"]
+
+
+def test_results_pass_the_money_gate_before_the_model_or_a_trace_sees_them(tmp_path: Path) -> None:
+    items = {"data": [{"itemId": "2-CDS200007", "quantity": 12, "amount": 98765.43}], "meta": {"rangeAmount": 55555.5}}
+    ask = {"from": "2026-01-01", "to": "2026-10-07"}
+
+    h = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **ask)), msg(submit())])
+    h.data.routes["/v2/sales/items"] = items
+    result = h.ask("top items?", OPEN)
+    sent = json.dumps(h.claude.requests[1]["messages"], default=str)
+    assert "2-CDS200007" in sent and "98765" not in sent and "55555" not in sent
+    assert "98765" not in json.dumps(result.evidence["v2_sales_items#1"].data)
+
+    h2 = Harness(tmp_path, [msg(call("toolu_1", "v2_sales_items", **ask)), msg(submit())])
+    h2.data.routes["/v2/sales/items"] = items
+    h2.ask("top items?", SALES)
+    assert "98765.43" in json.dumps(h2.claude.requests[1]["messages"], default=str)
+
+
+def test_an_unknown_tool_name_is_an_error_result(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(call("toolu_1", "fetch_more", need="more")), msg(submit())])
+    h.ask("anything")
+    assert h.data.requests == [] and "not offered" in h.result(1)["content"]
+
+
+# --- Review focus 5: repeats ------------------------------------------------------------------
+
+
+def test_same_call_twice_in_one_reply_fetches_once(tmp_path: Path) -> None:
+    twice = msg(call("toolu_a", "core_equipment_stock"), call("toolu_b", "core_equipment_stock"))
+    h = Harness(tmp_path, [twice, msg(submit())])
+    result = h.ask("stock stock")
+    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
+    first, second = h.results(1)
+    assert first["content"].startswith("[core_equipment_stock#1]")
+    assert (
+        "already fetched" in second["content"] and not second.get("is_error") and "QUICKSHOT" not in second["content"]
+    )
+
+
+def test_same_call_in_a_later_round_points_at_the_first(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(call("toolu_2", "core_equipment_stock")), msg(submit())])
+    result = h.ask("stock?")
+    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
+    note = h.result(2)["content"]
+    assert "already fetched" in note and "core_equipment_stock#1" in note and "QUICKSHOT" not in note
+
+
+# --- parameters ---------------------------------------------------------------------------------
+
+
+def test_bad_params_are_refused_without_http(tmp_path: Path) -> None:
+    bad = msg(call("toolu_a", "core_equipment_serial", bogus=1), call("toolu_b", "core_studhub_lots", perPage="lots"))
+    h = Harness(tmp_path, [bad, msg(submit())])
+    h.ask("serial?")
+    assert h.data.requests == []
+    first, second = h.results(1)
+    assert "unknown parameter" in first["content"] and "allowed are" in first["content"]
+    assert "perPage" in second["content"] and "integer" in second["content"]
+    assert first["is_error"] is True and second["is_error"] is True
+
+
+def test_param_values_take_catalogue_types(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(call("toolu_1", "core_studhub_lots", perPage="50", page=2, q="  ")), msg(submit())])
+    h.data.routes["/api/v1/studhub/lots"] = {"data": [], "meta": {"total": 0}}
+    h.ask("lots?")
+    params = h.data.requests[0].url.params
+    assert params.get("perPage") == "50" and params.get("page") == "2"
+    assert "q" not in params  # blank values are dropped
+
+
+def test_an_enum_value_outside_the_list_names_the_list(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(call("toolu_1", "core_studhub_lots", status="OPEN")), msg(submit())])
+    h.ask("open lots?")
+    assert h.data.requests == []
+    assert "PENDING" in h.result(1)["content"] and "PROCESSING" in h.result(1)["content"]
+
+
+@pytest.mark.parametrize("value", ["..", ".", " .. "])
+def test_a_dots_only_path_value_is_refused_before_any_request(tmp_path: Path, value: str) -> None:
+    h = Harness(tmp_path, [msg(call("toolu_1", "core_studhub_lot", lot=value)), msg(submit())])
+    h.ask("lot ..?")
+    assert h.data.requests == []
+    assert h.result(1)["content"].startswith("[error] core_studhub_lot")
+
+
+# --- limits ---------------------------------------------------------------------------------------
+
+
+def test_call_limit_refuses_the_call_past_it(tmp_path: Path) -> None:
+    three = msg(
+        call("toolu_a", "core_equipment_stock"),
+        call("toolu_b", "core_equipment_builds"),
+        call("toolu_c", "core_equipment_repairs"),
+    )
+    h = Harness(tmp_path, [three, msg(call("toolu_d", "core_heading_headers")), msg(submit())], claude_max_tool_calls=2)
+    result = h.ask("everything")
+    assert sorted(h.paths()) == ["/api/v1/equipment/builds", "/api/v1/equipment/stock"]
+    third = h.result(1, 2)
+    assert third["is_error"] is True and third["content"] == agent_loop.CALL_LIMIT
+    assert h.result(2)["content"] == agent_loop.CALL_LIMIT
+    assert result.dev_info["endpoint_calls"] == 2
+
+
+def test_no_new_call_near_the_spend_limit(tmp_path: Path) -> None:
+    # One round costs 0.3 cents: past two-thirds of 0.4 cents, under the hard stop.
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())], question_max_dollars=0.004)
+    result = h.ask("stock")
+    note = h.result(1)
+    assert note["is_error"] is True and "close to its time or spend limit" in note["content"]
+    assert h.data.requests == [] and result.tools_called == []
+
+
+def test_the_hard_limit_stops_the_question(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())], question_max_dollars=0.0001)
+    result = h.ask("stock")
+    assert result.outcome == "error" and "took too long" in result.text
+    assert len(h.claude.requests) == 1
+
+
+def test_cache_marks_stop_at_three(tmp_path: Path) -> None:
     replies = [
-        plan(("core_equipment_stock", {})),
-        msg(more("toolu_m1", "the open builds")),
-        plan(("core_equipment_builds", {})),
-        msg(more("toolu_m2", "the open repairs")),
+        msg(STOCK_CALL),
+        msg(call("toolu_2", "core_equipment_builds")),
+        msg(gap("toolu_g")),
+        msg(call("toolu_3", "core_equipment_repairs")),
+        msg(call("toolu_4", "core_heading_headers")),
         msg(submit()),
     ]
-    h = Harness(tmp_path, replies, claude_max_fetches=1)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    h.data.routes["/api/v1/equipment/builds"] = {"data": [{"ref": "B1"}], "meta": {"total": 1}}
-    result = h.ask("stock and builds?")
-    assert [r.url.path for r in h.data.requests] == ["/api/v1/equipment/stock", "/api/v1/equipment/builds"]
-    assert [r["model"].split("-")[1] for r in h.claude.requests] == ["haiku", "sonnet", "haiku", "sonnet", "sonnet"]
-    replan = str(h.claude.requests[2]["messages"][0]["content"])
-    assert "stock and builds?" in replan and "Still missing: the open builds" in replan
-    assert "- core_equipment_stock {}" in replan
-    first = h.last_results(3)[0]
-    assert "core_equipment_builds#1" in first["content"] and not first.get("is_error")
-    second = h.last_results(4)[0]
-    assert second["is_error"] is True and "no more" in second["content"]
-    assert result.tools_called == ["core_equipment_stock", "core_equipment_builds"]
-
-
-def test_explainer_requests_are_append_only(tmp_path: Path) -> None:
-    replies = [
-        plan(("core_equipment_stock", {})),
-        msg(more("toolu_m", "the open builds")),
-        plan(("core_equipment_builds", {})),
-        msg(submit()),
+    h = Harness(tmp_path, replies, claude_max_rounds=7)
+    h.ask("follow the trail")
+    final = h.claude.requests[-1]["messages"]
+    marked = [
+        i
+        for i, m in enumerate(final)
+        if m["role"] == "user" and isinstance(m["content"], list) and any("cache_control" in b for b in m["content"])
     ]
-    h = Harness(tmp_path, replies)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    h.data.routes["/api/v1/equipment/builds"] = {"data": [], "meta": {"total": 0}}
-    h.ask("stock and builds?")
-    explain = [r for r in h.claude.requests if r["model"] == "claude-sonnet-5-5"]
-    assert len(explain) == 2
-    for earlier, later in itertools.pairwise(explain):
-        assert later["messages"][: len(earlier["messages"])] == earlier["messages"]
-    assert len({json.dumps(r["system"]) for r in explain}) == 1
-    assert len({json.dumps(r["tools"]) for r in explain}) == 1
+    assert marked == [2, 4, 8]  # three rounds that fetched; the gap round and the fourth fetch are not marked
+    assert isinstance(final[0]["content"], str)
+
+
+# --- finishing --------------------------------------------------------------------------------------
 
 
 def test_invented_number_bounced_once_then_labelled(tmp_path: Path) -> None:
     bad = submit(headline="You are on track for the quota of $39,800")
-    h = Harness(tmp_path, [plan(), msg(bad), msg(bad)])
+    h = Harness(tmp_path, [msg(bad), msg(bad)])
     result = h.ask("are we on quota?")
-    assert len(h.claude.requests) == 3
-    bounce = h.last_results(2)[0]
+    assert len(h.claude.requests) == 2
+    bounce = h.result(1)
     assert bounce["is_error"] is True and "$39,800" in bounce["content"]
-    assert UNGROUNDED in result.text
+    assert UNGROUNDED in result.text and result.dev_info["bounces"] == 1
 
 
 def test_report_gap_sets_no_endpoint_and_logs(tmp_path: Path) -> None:
-    gap = tool_use(
-        "report_gap",
-        {"asked": "parts below minimum", "missing": "no reorder minimum endpoint", "would_need": "GET /parts/low"},
+    missing = call(
         "toolu_gap",
+        "report_gap",
+        asked="parts below minimum",
+        missing="no reorder minimum endpoint",
+        would_need="GET /parts/low",
     )
-    h = Harness(tmp_path, [plan(), msg(gap, submit(headline="Core has no reorder-minimum list yet"))])
+    h = Harness(tmp_path, [msg(missing, submit(headline="Core has no reorder-minimum list yet"))])
     result = h.ask("which parts are below minimum?")
-    assert result.outcome == "no_endpoint"
+    assert result.outcome == "no_endpoint" and len(h.claude.requests) == 1
     assert h.log_lines()[0]["gaps"][0]["missing"] == "no reorder minimum endpoint"
 
 
-def test_unreadable_plan_means_no_calls(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [text_message("not json at all"), msg(submit(headline="Hello"))])
-    result = h.ask("hi")
-    assert h.data.requests == [] and result.text.startswith("Hello")
-    assert "No data was fetched" in h.explain_prompt()
-
-
 def test_refusal_reply(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(), make_message([], stop_reason="refusal")])
+    h = Harness(tmp_path, [make_message([], stop_reason="refusal")])
     result = h.ask("something odd")
     assert result.outcome == "error" and "can't help with that" in result.text
 
 
-def test_round_cap_ends_the_question(tmp_path: Path) -> None:
-    gap = tool_use("report_gap", {"asked": "a", "missing": "b", "would_need": "c"}, "toolu_g")
-    h = Harness(tmp_path, [plan(), msg(gap), msg(gap), msg(gap)], claude_max_rounds=2)
-    result = h.ask("loop")
-    assert len(h.claude.requests) == 3  # planner + 2 explainer rounds
-    assert result.outcome == "error" and "too long" in result.text
+@pytest.mark.parametrize("stop", ["max_tokens", "model_context_window_exceeded"])
+def test_a_cut_off_reply_never_runs_its_tool_calls(tmp_path: Path, stop: str) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL, stop=stop)])
+    result = h.ask("stock")
+    assert h.data.requests == [] and result.outcome == "error" and "too long" in result.text
 
 
 def test_claude_unavailable_is_a_short_reply(tmp_path: Path) -> None:
@@ -269,126 +525,20 @@ def test_claude_unavailable_is_a_short_reply(tmp_path: Path) -> None:
     assert result.outcome == "error" and "busy" in result.text
 
 
-def test_history_reaches_both_calls(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(), msg(submit())])
+def test_budget_reached_reply(tmp_path: Path) -> None:
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    message = "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01."
+    error = anthropic.BadRequestError(message, response=httpx.Response(400, request=request), body=None)
+    h = Harness(tmp_path, [error])
+    result = h.ask("hi")
+    assert result.outcome == "error" and result.text == agent_loop.BUDGET
+
+
+def test_history_reaches_the_model(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(submit())])
     h.ask("and last year?", history=[("how many quick shots this year?", "40 so far.")])
-    for request in h.claude.requests:
-        content = str(request["messages"][0]["content"])
-        assert "how many quick shots this year?" in content and "40 so far." in content
-        assert "and last year?" in content
-
-
-def test_no_dollar_value_in_logs_or_question_log(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.DEBUG)
-    summary = {"date": "2026-10-07", "periods": {"day": {"sales": 98765.43, "orders": 9}}}
-    kpi = {"source": "v2_sales_summary#1", "field": "periods.day.sales", "label": "Sales", "format": "usd"}
-    replies = [plan(("v2_sales_summary", {})), msg(submit(layout="quick", headline="Sales today", kpis=[kpi]))]
-    h = Harness(tmp_path, replies)
-    h.data.routes["/v2/sales/summary"] = summary
-    result = h.ask("sales today vs the $5,000.00 target?", SALES)
-    assert "$98,765" in _text(result)
-    assert "98765" not in caplog.text and "98,765" not in caplog.text
-    log_text = h.log_path.read_text(encoding="utf-8")
-    assert "98765" not in log_text and "$5,000.00" not in log_text and "$[masked]" in log_text
-
-
-def test_question_log_and_dev_info_carry_spend(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(("core_equipment_stock", {})), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("stock?")
-    spend = result.dev_info["spend"]
-    assert spend["calls"] == 2 and spend["input_tokens"] == 2000
-    # Haiku 1000 in / 100 out, then Sonnet 1000 in / 100 out
-    expected = (1000 * 0.10 + 100 * 0.50 + 1000 * 2.0 + 100 * 10.0) / 1_000_000
-    assert spend["dollars"] == pytest.approx(expected, abs=1e-5)
-    line = h.log_lines()[0]
-    assert line["tools"] == ["core_equipment_stock"] and line["outcome"] == "answered"
-    assert line["dollars"] == spend["dollars"] and line["calls"] == 2
-
-
-def test_a_call_already_fetched_is_not_fetched_again(tmp_path: Path) -> None:
-    stock = ("core_equipment_stock", {})
-    h = Harness(tmp_path, [plan(stock), msg(more("toolu_m", "the stock again")), plan(stock), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("stock?")
-    assert len(h.data.requests) == 1 and result.tools_called == ["core_equipment_stock"]
-    note = h.last_results(3)[0]["content"]
-    assert "already fetched" in note and "core_equipment_stock#1" in note and "QUICKSHOT" not in note
-
-
-def test_dev_info_and_log_split_the_time_by_step(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan(("core_equipment_stock", {})), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("stock?")
-    assert set(result.dev_info["timings"]) == {"plan", "fetch", "explain"}
-    assert all(seconds >= 0 for seconds in result.dev_info["timings"].values())
-    line = h.log_lines()[0]
-    assert {"plan_s", "fetch_s", "explain_s"} <= set(line)
-
-
-# --- the fast explainer (plan revision R2) --------------------------------------
-
-
-def plan_as(depth: str, *calls: tuple[str, dict[str, Any]]) -> Any:
-    return make_message([{"type": "text", "text": json.dumps({**_calls(*calls), "depth": depth})}], usage=USAGE)
-
-
-def test_a_simple_question_is_explained_by_the_fast_model(tmp_path: Path) -> None:
-    answer = msg(submit(layout="quick", headline="In stock", kpis=[KPI]))
-    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), answer], fast=True)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("machines in stock?")
-
-    explainer = h.claude.requests[1]
-    assert explainer["model"] == "claude-haiku-5-5" and explainer["thinking"] == {"type": "disabled"}
-    assert "fallbacks" not in explainer and "betas" not in explainer
-    assert {t["name"] for t in explainer["tools"]} == {"submit_answer", "report_gap", "fetch_more"}
-    assert "*Quick Shots*\\n3" in _text(result)
-    assert result.dev_info["model"] == "claude-haiku-5-5" and result.dev_info["depth"] == "simple"
-    assert result.dev_info["spend"]["dollars"] == pytest.approx(0.0003)
-    assert h.log_lines()[0]["explainer"] == "claude-haiku-5-5"
-
-
-@pytest.mark.parametrize("depth", ["full", "nonsense", None])
-def test_anything_not_marked_simple_goes_to_the_careful_model(tmp_path: Path, depth: str | None) -> None:
-    calls = ("core_equipment_stock", {})
-    first = plan(calls) if depth is None else plan_as(depth, calls)
-    h = Harness(tmp_path, [first, msg(submit())], fast=True)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("compare stock with last month")
-
-    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
-    assert h.claude.requests[1]["thinking"]["type"] == "adaptive"
-    assert result.dev_info["model"] == "claude-sonnet-5-5" and result.dev_info["depth"] == "full"
-    assert h.log_lines()[0]["explainer"] == "claude-sonnet-5-5"
-
-
-def test_a_second_round_after_the_fast_model_goes_to_the_careful_model(tmp_path: Path) -> None:
-    invented = msg(submit("toolu_1", headline="You are on track for the quota of $39,800"))
-    good = msg(submit("toolu_2", layout="quick", headline="In stock", kpis=[KPI]))
-    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), invented, good], fast=True)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("machines in stock?")
-
-    assert [r["model"] for r in h.claude.requests] == ["claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]
-    assert h.claude.requests[2]["thinking"]["type"] == "adaptive"
-    assert result.dev_info["model"] == "claude-sonnet-5-5" and result.dev_info["bounces"] == 1
-    assert result.dev_info["spend"]["dollars"] == pytest.approx(0.00015 + 0.00015 + 0.003)
-    assert UNGROUNDED not in result.text
-
-
-def test_an_unreadable_plan_goes_to_the_careful_model(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [text_message("not json"), msg(submit())], fast=True)
-    h.ask("machines in stock?")
-    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
-
-
-def test_without_a_fast_model_a_simple_question_uses_the_careful_model(tmp_path: Path) -> None:
-    h = Harness(tmp_path, [plan_as("simple", ("core_equipment_stock", {})), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    result = h.ask("machines in stock?")
-    assert h.claude.requests[1]["model"] == "claude-sonnet-5-5"
-    assert result.dev_info["model"] == "claude-sonnet-5-5"
+    content = str(h.claude.requests[0]["messages"][0]["content"])
+    assert "how many quick shots this year?" in content and "40 so far." in content and "and last year?" in content
 
 
 def test_core_results_are_stamped_in_server_local_time_not_utc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -396,123 +546,72 @@ def test_core_results_are_stamped_in_server_local_time_not_utc(tmp_path: Path, m
 
     fetched = datetime(2026, 10, 7, 18, 5, 0, tzinfo=UTC)
     monkeypatch.setattr("src.connectbot.readonly_http._now", lambda: fetched)
-    h = Harness(tmp_path, [plan(("core_equipment_stock", {})), msg(submit())])
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())])
     result = h.ask("machines in stock?")
 
     local = fetched.astimezone().isoformat(timespec="seconds")
     assert result.evidence["core_equipment_stock#1"].as_of == local
-    assert f"as of {local}" in h.explain_prompt()
+    assert f"as of {local}" in h.result(1)["content"]
 
 
-# --- review fixes (2026-11-16) ----------------------------------------------------
+# --- logs ---------------------------------------------------------------------------------------------
 
 
-def test_sorting_sales_by_dollars_needs_sales_access(tmp_path: Path) -> None:
-    calls = ("v2_sales_items", {"from": "2026-01-01", "to": "2026-10-07", "sort": "amount"})
-    h = Harness(tmp_path, [plan(calls), msg(submit())])
-    h.ask("top items by revenue?", OPEN)
-    assert h.data.requests == []
-    assert "sort" in h.explain_prompt() and "sales access" in h.explain_prompt()
-
-    h2 = Harness(tmp_path, [plan(calls), msg(submit())])
-    h2.data.routes["/v2/sales/items"] = {"data": []}
-    h2.ask("top items by revenue?", SALES)
-    assert [r.url.params.get("sort") for r in h2.data.requests] == ["amount"]
-
-
-@pytest.mark.parametrize("value", ["..", ".", " .. "])
-def test_a_dots_only_path_value_is_refused_before_any_request(tmp_path: Path, value: str) -> None:
-    h = Harness(tmp_path, [plan(("core_studhub_lot", {"lot": value})), msg(submit())])
-    h.ask("lot ..?")
-    assert h.data.requests == []
-    assert "core_studhub_lot" in h.explain_prompt() and "[error]" in h.explain_prompt()
-
-
-# --- following a trail (several fetch_more rounds) ----------------------------------------
-
-REPAIRS = {"data": [{"ref": "EREP-242", "customer": "SHILO"}], "meta": {"total": 1}}
-BUILDS = {"data": [{"ref": "B1"}], "meta": {"total": 1}}
-
-
-def _trail_harness(tmp_path: Path, replies: list[Any], **settings: Any) -> Harness:
-    h = Harness(tmp_path, replies, **settings)
-    h.data.routes["/api/v1/equipment/stock"] = STOCK
-    h.data.routes["/api/v1/equipment/builds"] = BUILDS
-    h.data.routes["/api/v1/equipment/repairs"] = REPAIRS
-    h.data.routes["/api/v1/heading/headers"] = {"data": [{"name": "NATIONAL_3"}], "meta": {"total": 1}}
-    return h
-
-
-def test_three_fetches_follow_a_trail_and_a_fourth_is_refused(tmp_path: Path) -> None:
+def test_no_dollar_value_in_logs_or_question_log(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    summary = {"date": "2026-10-07", "periods": {"day": {"sales": 98765.43, "orders": 9}}}
+    kpi = {"source": "v2_sales_summary#1", "field": "periods.day.sales", "label": "Sales", "format": "usd"}
     replies = [
-        plan(("core_equipment_stock", {})),
-        msg(more("toolu_m1", "the open builds")),
-        plan(("core_equipment_builds", {})),
-        msg(more("toolu_m2", "the repairs for build B1")),
-        plan(("core_equipment_repairs", {})),
-        msg(more("toolu_m3", "the header running it")),
-        plan(("core_heading_headers", {})),
-        msg(more("toolu_m4", "one more thing")),
+        msg(call("toolu_1", "v2_sales_summary"), call("toolu_2", "v2_sales_customers", search="spent $4,200.00")),
+        msg(submit(layout="quick", headline="Sales today", kpis=[kpi])),
+    ]
+    h = Harness(tmp_path, replies)
+    h.data.routes["/v2/sales/summary"] = summary
+    h.data.routes["/v2/sales/customers"] = {"data": []}
+    result = h.ask("sales today vs the $5,000.00 target?", SALES)
+    assert "$98,765" in _text(result)
+    assert "98765" not in caplog.text and "98,765" not in caplog.text
+    log_text = h.log_path.read_text(encoding="utf-8")
+    assert "98765" not in log_text and "$5,000.00" not in log_text and "$4,200.00" not in log_text
+    assert log_text.count("$[masked]") == 2
+
+
+def test_question_log_and_dev_info_carry_spend(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())])
+    result = h.ask("stock?")
+    spend = result.dev_info["spend"]
+    assert spend["calls"] == 2 and spend["input_tokens"] == 2000
+    assert spend["dollars"] == pytest.approx(2 * ROUND_DOLLARS, abs=1e-6)
+    assert result.dev_info["model"] == "claude-sonnet-5-5" and result.dev_info["effort"] == "medium"
+    assert "planner" not in result.dev_info and "depth" not in result.dev_info
+    line = h.log_lines()[0]
+    assert line["tools"] == ["core_equipment_stock"] and line["outcome"] == "answered"
+    assert line["dollars"] == spend["dollars"] and line["calls"] == 2
+    assert line["model"] == "claude-sonnet-5-5" and line["rounds"] == 2
+
+
+def test_question_log_records_requests_with_params_and_status(tmp_path: Path) -> None:
+    replies = [
+        msg(call("toolu_1", "core_studhub_parts", q="6-32 X 7/8"), call("toolu_2", "core_equipment_serial", bogus=1)),
+        msg(call("toolu_3", "core_equipment_builds")),
         msg(submit()),
     ]
-    h = _trail_harness(tmp_path, replies)
-    result = h.ask("follow the trail")
-    assert result.tools_called == [
-        "core_equipment_stock",
-        "core_equipment_builds",
-        "core_equipment_repairs",
-        "core_heading_headers",
+    h = Harness(tmp_path, replies)
+    h.data.routes["/api/v1/studhub/parts"] = {"data": [{"partId": "2-CDS200007", "description": "SECRET-ROW"}]}
+    h.data.routes["/api/v1/equipment/builds"] = (500, {"title": "Server Error"})
+    h.ask("how many 6-32 X 7/8?")
+    line = h.log_lines()[0]
+    assert line["requests"] == [
+        {"round": 1, "tool": "core_equipment_serial", "params": {"bogus": 1}, "status": "refused"},
+        {"round": 1, "tool": "core_studhub_parts", "params": {"q": "6-32 X 7/8"}, "status": 200},
+        {"round": 2, "tool": "core_equipment_builds", "params": {}, "status": 500},
     ]
-    replan = str(h.claude.requests[4]["messages"][0]["content"])
-    assert "Still missing: the repairs for build B1" in replan and "- core_equipment_builds {}" in replan
-    refused = h.last_results(8)[0]
-    assert refused["is_error"] is True and "no more" in refused["content"]
-    line = h.log_lines()[-1]
-    assert line["fetches"] == 3
-    assert line["trail"] == [
-        ["core_equipment_stock"],
-        ["core_equipment_builds"],
-        ["core_equipment_repairs"],
-        ["core_heading_headers"],
-    ]
+    assert "SECRET-ROW" not in h.log_path.read_text(encoding="utf-8")
 
 
-def test_fetch_results_get_cache_markers_on_the_first_two_rounds_only(tmp_path: Path) -> None:
-    replies = [
-        plan(("core_equipment_stock", {})),
-        msg(more("toolu_m1", "builds")),
-        plan(("core_equipment_builds", {})),
-        msg(more("toolu_m2", "repairs")),
-        plan(("core_equipment_repairs", {})),
-        msg(more("toolu_m3", "headers")),
-        plan(("core_heading_headers", {})),
-        msg(submit()),
-    ]
-    h = _trail_harness(tmp_path, replies)
-    h.ask("follow the trail")
-    final = [r for r in h.claude.requests if r["model"] == "claude-sonnet-5-5"][-1]["messages"]
-    marked = [
-        i
-        for i, m in enumerate(final)
-        if m["role"] == "user" and isinstance(m["content"], list) and any("cache_control" in b for b in m["content"])
-    ]
-    assert marked == [2, 4]  # the first two fetch_more results; the first message and the third result are not
-    assert all("cache_control" not in str(m["content"]) for m in final[:1])
-
-
-def test_fetch_more_is_refused_near_the_spend_limit(tmp_path: Path) -> None:
-    replies = [plan(("core_equipment_stock", {})), msg(more("toolu_m1", "builds")), msg(submit())]
-    # plan + one Sonnet round cost ~0.32 cents: past two-thirds of 0.4 cents, under the hard stop
-    h = _trail_harness(tmp_path, replies, question_max_dollars=0.004)
-    result = h.ask("stock then builds")
-    refused = h.last_results(2)[0]
-    assert refused["is_error"] is True and "close to its time or spend limit" in refused["content"]
-    assert result.tools_called == ["core_equipment_stock"]
-
-
-def test_the_hard_limit_stops_the_question(tmp_path: Path) -> None:
-    replies = [plan(("core_equipment_stock", {})), msg(submit())]
-    h = _trail_harness(tmp_path, replies, question_max_dollars=0.0001)
-    result = h.ask("stock")
-    assert result.outcome == "error" and "took too long" in result.text
+def test_dev_info_and_log_split_the_time_by_step(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), msg(submit())])
+    result = h.ask("stock?")
+    assert set(result.dev_info["timings"]) == {"model", "fetch"}
+    assert all(seconds >= 0 for seconds in result.dev_info["timings"].values())
+    assert {"model_s", "fetch_s"} <= set(h.log_lines()[0])

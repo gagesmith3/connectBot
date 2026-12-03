@@ -8,9 +8,8 @@ so Claude never retypes a number that ends up in a KPI or table.
 parse_answer_spec drops anything that doesn't resolve against the evidence.
 
 Evidence is what the bot fetched this turn, already through the money gate:
-one item per tool call ("core_equipment_stock#1", "v2_heading_totals#2") plus
-one per code-execution run whose last stdout line was a JSON object
-("computed#1").
+one item per tool call ("core_equipment_stock#1", "v2_heading_totals#2"), plus
+"sign#1" when the shop sign was set.
 """
 
 from __future__ import annotations
@@ -157,7 +156,7 @@ SUBMIT_ANSWER_TOOL: dict[str, Any] = {
     "description": (
         "Finish the turn: call this exactly once with your answer. Name evidence fields for every KPI and "
         "table value; never type those numbers yourself. Any number in headline or body must appear in the "
-        "evidence (a tool result or a code-execution JSON line), or the answer is sent back.\n"
+        "evidence (a tool result), or the answer is sent back.\n"
         "Layouts: quick = status or one number (headline + 2-4 kpis); table = lists, rankings, breakdowns; "
         "rundown = several topics (one section each); prose = explanations.\n"
         "Text uses Slack mrkdwn: *single asterisks* for bold, no markdown tables or headings. Keep it short: "

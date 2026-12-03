@@ -14,9 +14,9 @@ from src.connectbot.catalog import load_catalog
 from src.connectbot.claude_client import ClaudeClient
 from src.connectbot.gate import for_user
 from src.connectbot.question_log import QuestionLog
-from src.connectbot.sign import SignClient, SignError, build_state, load_sign_catalog
-from tests.conftest import FakeClaude, FakeDataServer, make_message, make_settings
-from tests.test_agent_loop import NOW, USAGE, msg, submit
+from src.connectbot.sign import ACTIONS, MAX_COMMANDS, SignClient, SignError, build_state, load_sign_catalog, sign_tool
+from tests.conftest import FakeClaude, FakeDataServer, make_settings
+from tests.test_agent_loop import NOW, call, msg, submit
 
 CATALOG = load_sign_catalog()
 
@@ -141,16 +141,14 @@ def test_client_exposes_only_apply_and_close() -> None:
 # --- through the agent ---------------------------------------------------------
 
 
-def _plan_with_sign(*commands: dict[str, str]) -> Any:
-    body = {"calls": [], "depth": "simple", "sign": list(commands)}
-    return make_message([{"type": "text", "text": json.dumps(body)}], usage=USAGE)
+def _set_sign(use_id: str, *commands: dict[str, str]) -> Any:
+    return call(use_id, "set_sign", commands=list(commands))
 
 
 def _agent(tmp_path: Path, replies: list[Any], sign: SignClient) -> tuple[Agent, FakeClaude]:
     claude = FakeClaude(replies)
     agent = Agent(
-        planner=ClaudeClient(claude, model="claude-haiku-5-5", effort="low", thinking=False, max_tokens=2000),
-        claude=ClaudeClient(claude, model="claude-sonnet-5-5", effort="low"),
+        claude=ClaudeClient(claude, model="claude-sonnet-5-5", effort="medium"),
         core=FakeDataServer().core(),
         v2=FakeDataServer().v2(),
         entries=load_catalog()[0],
@@ -158,33 +156,74 @@ def _agent(tmp_path: Path, replies: list[Any], sign: SignClient) -> tuple[Agent,
         question_log=QuestionLog(str(tmp_path / "q.jsonl")),
         clock=lambda: NOW,
         sign=sign,
+        map_text="THE MAP",
     )
     return agent, claude
 
 
-def test_any_user_changes_sign_and_explainer_sees_result(tmp_path: Path) -> None:
+def _results(claude: FakeClaude, request_index: int) -> list[dict[str, Any]]:
+    return list(claude.requests[request_index]["messages"][-1]["content"])
+
+
+def test_set_sign_tool_applies_once_and_is_evidence_sign_1(tmp_path: Path) -> None:
     sign = FakeSign()
-    agent, claude = _agent(tmp_path, [_plan_with_sign(cmd("preset", "Halloween")), msg(submit())], sign.client())
+    replies = [msg(_set_sign("toolu_s", cmd("preset", "Halloween"))), msg(submit())]
+    agent, claude = _agent(tmp_path, replies, sign.client())
     result = agent.answer("put the sign on halloween", for_user("U_ANYONE", False, set()), [])
-    assert result.outcome == "answered" and "sign" in result.tools_called
+    assert result.outcome == "answered" and result.tools_called == ["sign"] and result.tools_ok == ["sign"]
     assert json.loads(sign.requests[0].content)["ps"] == 5
-    assert "[sign#1] sign: done: preset Halloween" in str(claude.requests[1]["messages"][0]["content"])
-    planner = claude.requests[0]
-    assert "The shop sign" in planner["system"][0]["text"]
-    assert "sign" in planner["output_config"]["format"]["schema"]["properties"]
+    note = _results(claude, 1)[0]
+    assert note["tool_use_id"] == "toolu_s" and note["content"] == "[sign#1] sign: done: preset Halloween"
+    assert result.evidence["sign#1"].data["ok"] is True
+    first = claude.requests[0]
+    assert "set_sign" in [t["name"] for t in first["tools"]] and "set_sign" in first["system"][0]["text"]
 
 
-def test_sign_failure_is_reported_to_the_explainer(tmp_path: Path) -> None:
+def test_second_set_sign_is_not_sent(tmp_path: Path) -> None:
+    sign = FakeSign()
+    replies = [
+        msg(_set_sign("toolu_a", cmd("power", "on")), _set_sign("toolu_b", cmd("power", "off"))),
+        msg(_set_sign("toolu_c", cmd("power", "off"))),
+        msg(submit()),
+    ]
+    agent, claude = _agent(tmp_path, replies, sign.client())
+    agent.answer("sign on then off", for_user("U_ANY", True, set()), [])
+    assert len(sign.requests) == 1
+    assert "already done" in _results(claude, 1)[1]["content"] and "already done" in _results(claude, 2)[0]["content"]
+
+
+def test_sign_failure_is_reported_to_the_model(tmp_path: Path) -> None:
     sign = FakeSign(error=httpx.ConnectError("x"))
-    agent, claude = _agent(tmp_path, [_plan_with_sign(cmd("power", "off")), msg(submit())], sign.client())
-    agent.answer("turn the sign off", for_user("U_ANY", True, set()), [])
-    assert "not done: the sign is offline" in str(claude.requests[1]["messages"][0]["content"])
+    agent, claude = _agent(tmp_path, [msg(_set_sign("toolu_s", cmd("power", "off"))), msg(submit())], sign.client())
+    result = agent.answer("turn the sign off", for_user("U_ANY", True, set()), [])
+    assert "not done: the sign is offline" in _results(claude, 1)[0]["content"]
+    assert result.tools_called == ["sign"] and result.tools_ok == []
 
 
-def test_no_sign_client_means_no_sign_in_the_schema(tmp_path: Path) -> None:
-    from tests.test_agent_loop import Harness, plan
+def test_a_command_outside_the_closed_list_never_reaches_the_sign(tmp_path: Path) -> None:
+    sign = FakeSign()
+    replies = [msg(_set_sign("toolu_s", {"action": "text", "value": "HELLO", "segment": ""})), msg(submit())]
+    agent, claude = _agent(tmp_path, replies, sign.client())
+    agent.answer("write HELLO on the sign", for_user("U_ANY", True, set()), [])
+    assert sign.requests == [] and "not done" in _results(claude, 1)[0]["content"]
 
-    h = Harness(tmp_path, [plan(), msg(submit())])
+
+def test_no_sign_tool_without_a_sign_url(tmp_path: Path) -> None:
+    from tests.test_agent_loop import Harness
+
+    h = Harness(tmp_path, [msg(_set_sign("toolu_s", cmd("power", "on"))), msg(submit())])
     h.ask("sign red")
-    assert "sign" not in h.claude.requests[0]["output_config"]["format"]["schema"]["properties"]
-    assert "The shop sign" not in h.claude.requests[0]["system"][0]["text"]
+    assert "set_sign" not in [t["name"] for t in h.claude.requests[0]["tools"]]
+    assert "set_sign" not in h.claude.requests[0]["system"][0]["text"]
+    note = h.results(1)[0]
+    assert note["is_error"] is True and "not offered" in note["content"]
+
+
+def test_sign_tool_lists_only_catalogue_names() -> None:
+    tool = sign_tool(CATALOG)
+    command = tool["input_schema"]["properties"]["commands"]["items"]
+    assert tool["name"] == "set_sign" and command["properties"]["action"]["enum"] == list(ACTIONS)
+    assert set(command["required"]) == {"action", "value", "segment"} and command["additionalProperties"] is False
+    assert tool["input_schema"]["properties"]["commands"]["maxItems"] == MAX_COMMANDS
+    for name in [*CATALOG.presets, *CATALOG.colors, *CATALOG.effects, *CATALOG.segments]:
+        assert name in tool["description"], name

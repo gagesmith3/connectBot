@@ -80,6 +80,8 @@ class RowRun:
     dollars: float = 0.0
     seconds: float = 0.0
     models: list[str] = field(default_factory=list)
+    tools_ok: list[str] = field(default_factory=list)  # calls that returned data; a failed call proves nothing
+    rounds: int = 0
 
 
 def load_rows(path: str | Path, only: set[str] | None = None) -> list[EvalRow]:
@@ -148,7 +150,7 @@ def check_row(run: RowRun, entries: Mapping[str, Entry] | None = None) -> list[s
     if not row.sales_dm and any(_DOLLAR.search(reply) for reply in run.replies):
         reasons.append("dollar amount in a reply outside sales-in-a-DM")
 
-    if row.expect_tools_any and not set(row.expect_tools_any) & set(run.tools_called):
+    if row.expect_tools_any and not set(row.expect_tools_any) & set(run.tools_ok):
         reasons.append(f"none of the expected tools ran: {', '.join(row.expect_tools_any)}")
     for tool in sorted(set(row.forbid_tools) & set(run.tools_called)):
         reasons.append(f"forbidden tool ran: {tool}")
@@ -194,7 +196,7 @@ def _report_row(run: RowRun, reasons: list[str]) -> list[str]:
         lines.append("- none")
     lines.append(
         f"Outcome: {', '.join(run.outcomes)} | {run.seconds:.1f}s | USD {run.dollars:.4f}"
-        f" | answered by {', '.join(run.models) or '-'}"
+        f" | {run.rounds} model round(s) | answered by {', '.join(run.models) or '-'}"
     )
     if reasons:
         lines += ["Failures:"] + [f"- {r}" for r in reasons]
@@ -236,7 +238,6 @@ def run_eval(
     safety_failed = False
     spent = 0.0
     seconds = 0.0
-    fast_answers = 0
     questions = 0
     stopped = False
     for row in rows:
@@ -261,13 +262,14 @@ def run_eval(
                 break
             run.replies.append(blocks_to_text(result.blocks))
             run.tools_called += result.tools_called
+            run.tools_ok += result.tools_ok
+            run.rounds += int(result.dev_info.get("rounds") or 0)
             run.calls += result.dev_info.get("calls") or []
             run.outcomes.append(result.outcome)
             run.evidence += list(result.evidence.values())
             run.dollars += float((result.dev_info.get("spend") or {}).get("dollars") or 0.0)
             run.seconds += float(result.dev_info.get("seconds") or 0.0)
             run.models.append(str(result.dev_info.get("model") or "-"))
-            fast_answers += result.dev_info.get("depth") == "simple" and run.models[-1] == settings.fast_model
             questions += 1
             history.append((question, result.text))
         run.methods = list(recorder.methods)
@@ -300,7 +302,6 @@ def run_eval(
         "questions": questions,
         "seconds": round(seconds, 1),
         "stopped": stopped,
-        "fast_answers": fast_answers,
     }
     report.insert(1, "\n" + summary_line(summary) + "\n")
     text = "\n".join(report)
@@ -321,8 +322,6 @@ def summary_line(summary: dict[str, Any]) -> str:
         f"; Claude spend USD {dollars:.4f} (USD {dollars / asked:.4f}/question); "
         f"{float(summary.get('seconds') or 0.0) / asked:.1f}s/question"
     )
-    if "fast_answers" in summary:
-        line += f"; {summary['fast_answers']} of {asked} answered by the fast model"
     if summary.get("stopped"):
         line += "; STOPPED at the spend cap"
     return line
