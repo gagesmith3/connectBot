@@ -261,6 +261,19 @@ def resolve_gate_path(path: str, shape: Mapping[str, str]) -> bool:
     return any(key.startswith(path + ".") or key.startswith(path + "[]") for key in shape)
 
 
+_MAP_TOOL = re.compile(r"`((?:core|v2)_[a-z0-9_]+)`")
+
+
+def load_map(directory: Path | None = None) -> str:
+    """The hand-written map of the APIs that goes in the system prompt (map.md beside the catalogue)."""
+    return ((directory or CATALOG_DIR) / "map.md").read_text(encoding="utf-8").strip()
+
+
+def map_tool_names(text: str) -> set[str]:
+    """Every tool the map names (backticked, starting core_ or v2_); a test holds them to the catalogue."""
+    return set(_MAP_TOOL.findall(text))
+
+
 def _offered(entries: Sequence[Entry], audience_sales: bool) -> list[Entry]:
     return sorted((e for e in entries if audience_sales or e.audience != "sales"), key=lambda e: e.name)
 
@@ -327,7 +340,9 @@ __all__ = [
     "capability_summary",
     "load_catalog",
     "load_defaults",
+    "load_map",
     "load_pins",
+    "map_tool_names",
     "resolve_gate_path",
     "tool_definitions",
     "tool_index",

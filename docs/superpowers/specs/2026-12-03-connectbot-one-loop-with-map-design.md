@@ -139,9 +139,10 @@ Written by hand from the catalogue, the group comments in
   - "How many welders do we owe" = the MACHINE "to ship" figure, with "to
     build" beside it as a separate number, never added. Resale welders on open
     orders are not counted, and the answer says so. (Owner, 2026-12-03.)
-  - "How many welders did we sell" = machines and resale welders as two
-    figures side by side (two `v2_sales_equipment` calls), no total. (My call,
-    following the ruling above.)
+  - "How many welders did we sell" = `v2_sales_equipment` with type MACHINE.
+    Checked against the API on 2026-12-03: that type already holds resale
+    welders (Grizzly, Hybroco) beside IWT-built machines, and "WELDER" is not
+    a stored type, so one figure answers it and nothing is added in the bot.
   - "request" = a lot; "equipment request" or "ereq" = a build.
   - "the farm", "shed" = wire locations; "fastener" = stud; "wpt" = weight per
     thousand.

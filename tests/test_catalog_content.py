@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from src.connectbot.catalog import Entry, load_catalog
+from src.connectbot.catalog import Entry, load_catalog, load_map, map_tool_names
 
 PARITY = {
     "backlog": ["core_studhub_lot_backlog", "core_studhub_trim_backlog", "v2_heading_summary"],
@@ -206,3 +206,49 @@ def test_inventory_can_be_filtered_to_one_part(catalog: tuple) -> None:
     assert set(params) == {"partId", "q"}
     assert all(p.type == "string" and not p.required for p in params.values())
     assert "1,500" in entry.notes
+
+
+MAP_SECTIONS = (
+    "## Areas",
+    "## Shop words",
+    "## Part ids and descriptions",
+    "## Lookups that chain",
+    "## Dates",
+    "## When a call comes back empty or failed",
+    "## Known gaps",
+)
+
+
+def test_map_names_only_catalogued_tools(catalog: tuple) -> None:
+    entries, _ = catalog
+    named = map_tool_names(load_map())
+    assert named, "the map names no tools"
+    assert named <= set(entries), sorted(named - set(entries))
+
+
+def test_map_stays_small() -> None:
+    assert len(load_map()) <= 14_000  # about 4,000 tokens; tools/prompt_size.py counts the real figure
+
+
+def test_map_has_every_section() -> None:
+    text = load_map()
+    positions = [text.find(heading) for heading in MAP_SECTIONS]
+    assert -1 not in positions, [h for h, p in zip(MAP_SECTIONS, positions, strict=True) if p == -1]
+    assert positions == sorted(positions)
+
+
+def test_map_carries_the_owner_rulings() -> None:
+    text = load_map()
+    for phrase in (
+        "welder",
+        "to ship",
+        "never added",
+        "`core_equipment_build_needs`",
+        "`core_studhub_inventory`",
+        "6-32 X 7/8",
+    ):
+        assert phrase in text, phrase
+
+
+def test_map_tool_names_reads_backticked_names_only() -> None:
+    assert map_tool_names("use `core_a_b` then `v2_c`, not core_plain or `other`") == {"core_a_b", "v2_c"}
