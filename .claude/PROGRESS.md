@@ -5,6 +5,21 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-03: one Sonnet loop with a map and real tools
+- The Haiku planner and the Haiku/Sonnet explainer are gone. One `claude-sonnet-5-5` loop reads the rules
+  and `catalog/map.md`, calls catalogued GET endpoints as real tools (parameter descriptions included),
+  sees the gated results and answers with `submit_answer`. Why: the planner never saw data or parameter
+  descriptions and nothing explained shop words ("welder", "owe", "the farm").
+- Limits in code: 5 rounds, 10 endpoint calls, 30 s, 15 cents; the last round can only answer. A spend
+  limit from the API gives a fixed "AI budget" reply.
+- Core (branch `beta`, 397f62c): `GET /studhub/inventory` takes optional `partId` and `q`, so a stud size
+  is 7 rows, not 1,500.
+- Evals: a row whose expected call failed no longer passes (`tools_ok`); `--effort`; six rows from the
+  question log; `tools\prompt_size.py` counts the prompt for free.
+- Measured at effort `low` on ten rows: 10 of 10 pass, 2 rounds, 3 to 5 s, 1.3 to 2.5 cents warm, about
+  8 cents cold. `medium` gave the same answers, so `low` is the default.
+- Not done here: questions that need maths or a join across lists (IMPROVEMENTS #3).
+
 ## 2026-11-23: box shipments and open demand by part
 - Three Core GETs catalogued (user's call, from the Connect session that built invoicing a shipment):
   `core_orders_shipments` (`/orders/ship-orders?order=`: shipments on one order, lots, UPS tracking, whether it is

@@ -49,8 +49,11 @@ or `v2_<context>_<thing>`.
       `core-api-consumers` skill in `e:\laragon\www` re-issues the key (the user's call).
 - [ ] `pytest`, `ruff check`, `ruff format --check`, `mypy`: all clean.
 
-No prompt, router or formatter change is needed: the planner's index and the help
-text are generated from the entry.
+No prompt, router or formatter change is needed: the tool definition and the help
+text are generated from the entry. If the endpoint opens a new area, a new shop word or a
+lookup that chains through another call, add one line to `catalog/map.md` (tools in
+backticks, no parameter value lists, under 14,000 characters), then run
+`tools\prompt_size.py` to see the new prompt size.
 
 ## Verify
 
@@ -70,8 +73,8 @@ text are generated from the entry.
 The one write the bot has; rules are in `.claude/CLAUDE.md` (Rules). Open to every asker by decision.
 
 - **New preset, effect, color or segment on the device:** add it to `catalog/sign.toml` (ids from
-  `GET <SIGN_URL>/presets.json` and `/json/eff`; `/json/state` lists segments), then restart. The planner's
-  prompt and schema are built from that file, so nothing else changes. Leave the device's Off preset out: "off" is `power`.
+  `GET <SIGN_URL>/presets.json` and `/json/eff`; `/json/state` lists segments), then restart. The `set_sign` tool's
+  schema and the sign rules are built from that file, so nothing else changes. Leave the device's Off preset out: "off" is `power`.
 - **Try it without Slack:** `python -m src.connectbot.ask "make the sign red" --user U1`, then read the state with
   `GET <SIGN_URL>/json/state` and **put the sign back** (`POST /json/state {"ps":4,"bri":255}`) when done.
 - **`SIGN_URL` blank turns the whole feature off** (no `sign` field in the plan schema).
@@ -95,11 +98,11 @@ after the money gate, and the spend.
 
 | What you see | Cause and fix |
 |---|---|
-| Wrong tool, or no tool | The planner chose from the index. Fix the entry's `answers` / `not_for` / `notes` so the right tool is the obvious one; a fact every question needs goes in `_FACTS` in `prompt.py`. |
-| Right tool, wrong parameters | The planner sees parameter **names, types and enums only**, never a parameter's description. Put allowed values in an `enum` (`params.x = { type = "string", enum = [...] }`) or in the entry's `notes`. A Core 400 lists the allowed parameters in the trace; a filter Core doesn't validate returns 0 rows instead (lot `status` did). |
+| Wrong tool, or no tool | The model chose from the map and the tool descriptions. Fix the entry's `answers` / `not_for` / `notes` so the right tool is the obvious one; a shop word or a chained lookup goes in `catalog/map.md`; a rule every question needs goes in `_RULES` in `prompt.py`. |
+| Right tool, wrong parameters | The model reads each parameter's description. List the exact stored values there and say what an empty result means ("SHED, FARM, HEAD or EMTY, nothing else. No rows means none is there"); check them against the live API first, since a guessed value returns 0 rows, not an error. A Core 400 lists the allowed parameters in the trace; a filter Core doesn't validate returns 0 rows instead (lot `status` did). |
 | Right call, wrong numbers | Call the API directly (key from `.env`, never printed) before blaming Claude; then it is a Core or compute bug. |
 | "I can't answer that" with a gap | Read the gap in `logs\questions.jsonl`: it names the missing data. That is an endpoint to build upstream. |
 | A figure labelled "could not be checked" | Claude wrote a number that is not in the evidence. Usually arithmetic the API should return ready-made. |
 | A dollar figure missing | Check the audience: sales list and a DM. Then the entry's `restricted` / `hidden` paths. |
-| Slow or costly | `[DEV]` splits the seconds into plan / fetch / explain and shows tokens. Large results are the usual cause: give the endpoint a filter or a summary upstream rather than sending long lists. A cached-token count of 0 on the second question in five minutes means a system prompt changed between questions. |
-| Bad wording or layout | The explainer rules in `prompt.py` (`_EXPLAINER`), or the renderer. |
+| Slow or costly | `[DEV]` shows rounds, seconds split into model / fetch, and tokens. More than 2 rounds on a simple question usually means the model did not trust an empty result or guessed a parameter value: fix the description. Large results are the usual cause: give the endpoint a filter or a summary upstream rather than sending long lists. A cached-token count of 0 on the second question in five minutes means a system prompt changed between questions. |
+| Bad wording or layout | The rules in `prompt.py` (`_RULES`), or the renderer. |
