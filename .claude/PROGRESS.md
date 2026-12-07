@@ -5,6 +5,17 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-07: equipment type, machine and spec
+- `map.md` defines the three levels a unit has (type, machine in `name`, spec) and says a Quick Shot specced
+  for Grizzly is still a Quick Shot, not a resale Grizzly. "How many Quick Shots" gives the machine total,
+  then the split by spec: `v2_equipment_activity` groupBy name, then groupBy model.
+- Sold stays Sage only (user's call): Sage records the machine, never the spec, so a sales figure has no
+  split by spec. If asked, the bot says so and offers units shipped by spec, labelled shipped.
+- `v2.toml`: `spec` and `groupBy` descriptions rewritten; content test and two eval rows (`spec-qs-*`).
+- Core side, same day: QUICKSHOT `PinWelder`/`PINWELDER` split fixed in Connect's live catalogue file.
+- Gotcha: `ask` and the eval report print only text, and `blocks_to_text` drops native table blocks, so a
+  table answer looks like it has no table. Run with `SLACK_NATIVE_TABLES=false` to see it.
+
 ## 2026-12-03: one Sonnet loop with a map and real tools
 - The Haiku planner and the Haiku/Sonnet explainer are gone. One `claude-sonnet-5-5` loop reads the rules
   and `catalog/map.md`, calls catalogued GET endpoints as real tools (parameter descriptions included),

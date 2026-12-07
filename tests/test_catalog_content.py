@@ -246,6 +246,8 @@ def test_map_carries_the_owner_rulings() -> None:
         "`core_equipment_build_needs`",
         "`core_studhub_inventory`",
         "6-32 X 7/8",
+        "Type, machine, spec",
+        "never the spec",
     ):
         assert phrase in text, phrase
 
