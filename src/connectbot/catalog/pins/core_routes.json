@@ -37,6 +37,10 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/equipment/rentals": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/equipment/repairs/{ref}/pictures": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

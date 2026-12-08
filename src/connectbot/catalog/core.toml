@@ -363,7 +363,7 @@ source = "core"
 path = "/equipment/stock"
 group = "Equipment"
 answers = "Finished machines, guns, weld heads and feeder bowls in stock right now, by model: 'machines in stock', 'Quick Shots ready to ship'."
-not_for = "Stock on a past day: use v2_equipment_stock_daily. Units built: use v2_equipment_activity."
+not_for = "Stock on a past day: use v2_equipment_stock_daily. Units built: use v2_equipment_activity. Rental machines and guns: use core_equipment_rentals."
 notes = "Live."
 rows = "data"
 
@@ -438,6 +438,16 @@ not_for = "Many serials: use core_equipment_serials."
 notes = "Live."
 sample_from = { tool = "core_equipment_serials", field = "data[0].serial", param = "serial" }
 params.serial = "The serial number."
+
+[[entry]]
+name = "core_equipment_rentals"
+source = "core"
+path = "/equipment/rentals"
+group = "Equipment"
+answers = "The rental fleet right now: which machines and guns are rentals, which are in at IWT and which are out on rent, by model: 'how many rental machines are out', 'is the rental Freedom in'."
+not_for = "Equipment for sale on the shelf: use core_equipment_stock (rentals are never counted as stock). One rental's history: use core_equipment_serial."
+notes = "Live. units lists each rental (status READY = in at IWT, SHIPPED = out on rent); levels counts them by model (ready = in, out = out on rent). Which customer holds a rental is not recorded."
+rows = "units"
 
 # --- Orders (Sage, live) ----------------------------------------------------
 

@@ -1,0 +1,19 @@
+{
+ "levels": "array",
+ "levels[]": "object",
+ "levels[].name": "string",
+ "levels[].out": "integer",
+ "levels[].ready": "integer",
+ "levels[].spec": "string",
+ "levels[].type": "string",
+ "levels[].units": "integer",
+ "units": "array",
+ "units[]": "object",
+ "units[].builtDate": "string",
+ "units[].location": "string",
+ "units[].name": "string",
+ "units[].serial": "string",
+ "units[].spec": "string",
+ "units[].status": "string",
+ "units[].type": "string"
+}

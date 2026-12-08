@@ -5,6 +5,15 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-08: the rental fleet
+- `core_equipment_rentals` reads Core's new `GET /equipment/rentals` (`@authenticated`, Connect `beta`
+  3d09794): `units` lists each rental (READY = in at IWT, SHIPPED = out on rent), `levels` counts them by
+  model. Rentals are owner `RENTAL` and never counted as stock, so `core_equipment_stock`'s `not_for` and
+  the Equipment line in `map.md` point here. No money fields.
+- Route and shape pinned by hand, not with `--update`: the drift check carries 158 unrelated differences
+  (pallet line ids, an emptied `quotes[]` list, three new `/v2` routes) that `--update` would have written.
+- Eval row `rental-fleet-out`; `ask` answered it with this one tool.
+
 ## 2026-12-07: equipment type, machine and spec
 - `map.md` defines the three levels a unit has (type, machine in `name`, spec) and says a Quick Shot specced
   for Grizzly is still a Quick Shot, not a resale Grizzly. "How many Quick Shots" gives the machine total,
