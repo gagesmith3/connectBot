@@ -245,6 +245,7 @@
   "allowed": [
    "part",
    "quantity",
+   "quote",
    "plate",
    "pass",
    "clean",
