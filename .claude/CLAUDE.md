@@ -88,6 +88,10 @@ Measured 2026-12-03 at effort `low`: a typical question is 2 rounds, 1 call, 3 t
 and 1.3 to 2.5 cents with a warm cache; the first question after a quiet spell pays
 about 8 cents for the cold prompt.
 
+**This setup is the one that works (user, 2026-12-09):** one Sonnet loop at effort `low`,
+the map plus real tools, the limits above. After a week of daily use the user called it
+"doing extremely well". Change the architecture, model or effort only for a named problem.
+
 `[DEV]` adds the model, the outcome, rounds, time per step, each data call, and the
 Claude tokens and estimated dollars. `[DEV FULL]` also posts the gated evidence.
 
@@ -95,7 +99,7 @@ Claude tokens and estimated dollars. `[DEV FULL]` also posts the gated evidence.
 
 | Module | Owns |
 |---|---|
-| `handlers.py` | Slack events, loading animation, help, `[DEV]` traces, `build_agent` |
+| `handlers.py` | Slack events, the step-line placeholder ("Checking equipment…"), help, `[DEV]` traces, `build_agent` |
 | `agent_loop.py` | the tool loop; parameter checks; limits; `AgentResult` |
 | `prompt.py` | the rules, `system_prompt(map_text, sign)`, the per-question user turn, the `report_gap` tool |
 | `claude_client.py` | the one place that calls Claude; one request shape; error mapping, `ClaudeBudgetReached` |

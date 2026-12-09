@@ -102,6 +102,9 @@ class AgentResult:
     tools_ok: list[str] = field(default_factory=list)  # only the calls that returned data
 
 
+StepHook = Callable[[tuple[str, ...]], None]
+
+
 class _Stop(Exception):
     def __init__(self, reply: str) -> None:
         super().__init__(reply)
@@ -176,10 +179,18 @@ class Agent:
 
     # --- public -----------------------------------------------------------
 
-    def answer(self, question: str, audience: Audience, history: Sequence[tuple[str, str]]) -> AgentResult:
+    def answer(
+        self,
+        question: str,
+        audience: Audience,
+        history: Sequence[tuple[str, str]],
+        on_step: StepHook | None = None,
+    ) -> AgentResult:
+        """`on_step` hears what the loop is about to do: the catalogue groups it is fetching
+        from, or an empty tuple once results are in and the model is writing."""
         turn = _Turn(question=question, audience=audience, started=time.monotonic())
         try:
-            result = self._run(turn, history)
+            result = self._run(turn, history, on_step)
         except _Stop as stop:
             result = self._plain(stop.reply, "error", turn)
         except ClaudeUnavailable:
@@ -216,7 +227,15 @@ class Agent:
 
     # --- the loop -------------------------------------------------------------
 
-    def _run(self, turn: _Turn, history: Sequence[tuple[str, str]]) -> AgentResult:
+    def _tell(self, on_step: StepHook | None, groups: tuple[str, ...]) -> None:
+        if on_step is None:
+            return
+        try:
+            on_step(groups)
+        except Exception as error:  # a progress line must never cost the answer
+            logger.debug("Progress hook failed: %s", error)
+
+    def _run(self, turn: _Turn, history: Sequence[tuple[str, str]], on_step: StepHook | None = None) -> AgentResult:
         turn.context = user_turn(turn.question, turn.audience, self._clock(), history)
         messages: list[Any] = [{"role": "user", "content": turn.context}]
         tools = self._tools[turn.audience.sales]
@@ -247,6 +266,9 @@ class Agent:
                 return self._finish_prose(turn, text)
 
             ran_before, signed_before = turn.endpoint_calls, turn.sign_done
+            groups = tuple(dict.fromkeys(self._entries[b.name].group for b in uses if b.name in self._entries))
+            if groups:
+                self._tell(on_step, groups)
             fetched = self._fetch(turn, [b for b in uses if b.name not in _FINISHING])
             # Gaps and the sign come before any answer, whatever order the model listed them in: the
             # outcome depends on the gaps, and an answer must have read what the sign said.
@@ -288,6 +310,8 @@ class Agent:
             if turn.rounds == max_rounds - 1:
                 content.append({"type": "text", "text": LAST_ROUND})  # after the results, never before
             messages.append({"role": "user", "content": content})
+            if turn.endpoint_calls > ran_before:
+                self._tell(on_step, ())  # results are in; the model reads them next
 
     def _over_limit(self, turn: _Turn, share: float) -> bool:
         """Past `share` of the question's time or spend limit."""

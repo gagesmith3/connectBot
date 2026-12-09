@@ -117,6 +117,22 @@ def test_fetch_then_answer_renders_from_evidence(tmp_path: Path) -> None:
     assert note["content"].startswith("[core_equipment_stock#1]") and '"QUICKSHOT"' in note["content"]
 
 
+def test_on_step_hears_the_group_being_read_then_the_writing_step(tmp_path: Path) -> None:
+    h = Harness(tmp_path, [msg(STOCK_CALL), ANSWER])
+    steps: list[tuple[str, ...]] = []
+    result = h.agent.answer("machines in stock?", OPEN, [], steps.append)
+    assert result.outcome == "answered"
+    assert steps == [("Equipment",), ()]
+
+
+def test_a_failing_on_step_does_not_stop_the_answer(tmp_path: Path) -> None:
+    def boom(groups: tuple[str, ...]) -> None:
+        raise RuntimeError("slack is down")
+
+    h = Harness(tmp_path, [msg(STOCK_CALL), ANSWER])
+    assert h.agent.answer("machines in stock?", OPEN, [], boom).outcome == "answered"
+
+
 def test_first_request_offers_endpoint_tools_and_the_map(tmp_path: Path) -> None:
     h = Harness(tmp_path, [msg(submit(headline="Hello"))])
     h.ask("hi")

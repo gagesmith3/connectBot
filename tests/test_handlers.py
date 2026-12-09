@@ -44,16 +44,18 @@ class FakeSlack:
         return {"ok": True}
 
     def final_text(self) -> str:
-        sent = [u for u in self.updates if u.get("text") not in (".", "..", "...")] or self.posts
-        return sent[-1]["text"]
+        return (self.updates or self.posts)[-1]["text"]
 
 
 class StubAgent:
     def __init__(self) -> None:
         self.calls: list[tuple[str, Any, list[tuple[str, str]]]] = []
+        self.steps: list[tuple[str, ...]] = []
 
-    def answer(self, question: str, audience: Any, history: Any) -> AgentResult:
+    def answer(self, question: str, audience: Any, history: Any, on_step: Any = None) -> AgentResult:
         self.calls.append((question, audience, list(history)))
+        for step in self.steps:
+            on_step(step)
         return AgentResult(text=f"answer to {question}", blocks=[SectionBlock(text="ok")], outcome="answered")
 
 
@@ -114,8 +116,38 @@ def test_reply_replaces_the_loading_message() -> None:
     app, _ = _wire(StubAgent())
     slack = FakeSlack()
     _dm(app, slack, "U_A", "heading today?")
-    assert slack.posts[0]["text"] == "..."
+    assert slack.posts[0]["text"] == "_Thinking…_"
     assert slack.final_text() == "answer to heading today?"
+
+
+def test_placeholder_names_each_step() -> None:
+    agent = StubAgent()
+    agent.steps = [("Equipment",), (), ("Studhub", "Orders")]
+    app, _ = _wire(agent)
+    slack = FakeSlack()
+    _dm(app, slack, "U_A", "machines in stock?")
+    assert [u["text"] for u in slack.updates] == [
+        "_Checking equipment…_",
+        "_Writing the answer…_",
+        "_Checking studs and lots and orders…_",
+        "answer to machines in stock?",
+    ]
+    assert len(slack.posts) == 1  # one message, rewritten in place
+
+
+def test_a_failed_step_line_does_not_cost_the_answer() -> None:
+    class Flaky(FakeSlack):
+        def chat_update(self, **kwargs: Any) -> dict[str, Any]:
+            if kwargs["text"].startswith("_"):
+                raise RuntimeError("ratelimited")
+            return super().chat_update(**kwargs)
+
+    agent = StubAgent()
+    agent.steps = [("Equipment",), ()]
+    app, _ = _wire(agent)
+    slack = Flaky()
+    _dm(app, slack, "U_A", "machines in stock?")
+    assert slack.final_text() == "answer to machines in stock?"
 
 
 def test_help_is_answered_from_the_catalogue_without_claude() -> None:
@@ -230,43 +262,6 @@ def test_build_agent_uses_one_client_with_the_configured_model_and_effort() -> N
     assert "## Areas" in agent._system[1]["text"]  # the real map is loaded
 
 
-def test_final_answer_is_never_overwritten_by_a_late_loading_frame() -> None:
-    import threading
-    import time
-
-    from src.connectbot.handlers import _finalize, _start_animation
-
-    class SlowSlack(FakeSlack):
-        """A loading frame takes 0.3s to reach Slack; `updates` is the order Slack applies them."""
-
-        def __init__(self) -> None:
-            super().__init__()
-            self.frame_in_flight = threading.Event()
-
-        def chat_update(self, **kwargs: Any) -> dict[str, Any]:
-            if kwargs.get("text") in (".", "..", "..."):
-                self.frame_in_flight.set()
-                time.sleep(0.3)
-            return super().chat_update(**kwargs)
-
-    slack = SlowSlack()
-    placeholder = {"ts": "100.1"}
-    stop = _start_animation(slack, "D1", placeholder, interval=0.01)
-    assert slack.frame_in_flight.wait(2)
-    _finalize(slack, "D1", placeholder, "the answer", [SectionBlock(text="the answer")], stop)
-    time.sleep(0.5)
-    assert slack.updates[-1]["text"] == "the answer"
-
-
-def test_loading_animation_stays_under_slacks_update_rate() -> None:
-    import inspect
-
-    from src.connectbot.handlers import _start_animation
-
-    interval = inspect.signature(_start_animation).parameters["interval"].default
-    assert 60 / interval <= 45  # chat.update is Tier 3: about 50 a minute
-
-
 def test_fallback_post_removes_the_stuck_placeholder() -> None:
     from src.connectbot.handlers import _finalize
 
@@ -283,6 +278,6 @@ def test_fallback_post_removes_the_stuck_placeholder() -> None:
             return {"ok": True}
 
     slack = RateLimited()
-    _finalize(slack, "D1", {"ts": "100.1"}, "the answer", [SectionBlock(text="the answer")], None)
+    _finalize(slack, "D1", {"ts": "100.1"}, "the answer", [SectionBlock(text="the answer")])
     assert slack.posts[-1]["text"] == "the answer"
     assert slack.deleted == [{"channel": "D1", "ts": "100.1"}]

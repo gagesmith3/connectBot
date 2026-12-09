@@ -9,7 +9,6 @@ history is per channel, thread and user.
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -33,8 +32,10 @@ from .v2_client import V2Client
 
 logger = logging.getLogger(__name__)
 
-_LOADING_FRAMES = (".", "..", "...")
-_ANIMATION_STOP_SECONDS = 5.0
+THINKING = "_Thinking…_"
+WRITING = "_Writing the answer…_"
+# How a catalogue group reads in "Checking <noun>…"; any other group is its own name in lower case.
+_STEP_NOUNS = {"Studhub": "studs and lots", "Search": "the records", "Platform": "the data services"}
 _DEV_PREFIX = "[DEV]"
 _DEV_FULL_PREFIX = "[DEV FULL]"
 CRASHED = "Something went wrong answering that; the error is logged. Try again, or rephrase."
@@ -103,10 +104,21 @@ def _post_full_trace(client: Any, channel: str, thread_ts: str | None, trace: st
         logger.warning("Unable to post DEV FULL trace: %s", error)
 
 
+def step_text(groups: tuple[str, ...]) -> str:
+    """The placeholder line for one step: the areas being read, or writing once results are in."""
+    if not groups:
+        return WRITING
+    nouns = [_STEP_NOUNS.get(group, group.lower()) for group in groups]
+    listed = nouns[0] if len(nouns) == 1 else ", ".join(nouns[:-1]) + " and " + nouns[-1]
+    return f"_Checking {listed}…_"
+
+
 def _post_loading(client: Any, channel: str) -> Any | None:
     """The placeholder reply (a SlackResponse; read with .get), or None."""
     try:
-        response = client.chat_postMessage(channel=channel, text="...", blocks=ResponseFormatter.format_loading("..."))
+        response = client.chat_postMessage(
+            channel=channel, text=THINKING, blocks=ResponseFormatter.format_loading(THINKING)
+        )
         if response.get("ok"):
             return response
     except Exception as error:
@@ -114,50 +126,25 @@ def _post_loading(client: Any, channel: str) -> Any | None:
     return None
 
 
-def _start_animation(
-    client: Any, channel: str, placeholder: Any | None, interval: float = 1.5
-) -> Callable[[], None] | None:
+def _step_hook(client: Any, channel: str, placeholder: Any | None) -> Callable[[tuple[str, ...]], None] | None:
+    """Rewrites the placeholder as the agent moves on. It runs on the answering thread, so a
+    step line can never land after the answer and overwrite it."""
     if not placeholder or not placeholder.get("ts"):
         return None
-    stop = threading.Event()
 
-    def _animate() -> None:
-        frame = 0
-        while not stop.wait(interval):
-            frame = (frame + 1) % len(_LOADING_FRAMES)
-            try:
-                client.chat_update(
-                    channel=channel,
-                    ts=placeholder["ts"],
-                    text=_LOADING_FRAMES[frame],
-                    blocks=ResponseFormatter.format_loading(_LOADING_FRAMES[frame]),
-                )
-            except Exception as error:
-                logger.debug("Loading animation update skipped: %s", error)
-                break
+    def _show(groups: tuple[str, ...]) -> None:
+        text = step_text(groups)
+        try:
+            client.chat_update(
+                channel=channel, ts=placeholder["ts"], text=text, blocks=ResponseFormatter.format_loading(text)
+            )
+        except Exception as error:
+            logger.debug("Step line update skipped: %s", error)
 
-    thread = threading.Thread(target=_animate, name="loading-animation", daemon=True)
-    thread.start()
-
-    def _stop() -> None:
-        """Stop, and wait for a frame already on its way to Slack: if it landed after the
-        answer it would overwrite it and leave the message stuck on the dots."""
-        stop.set()
-        thread.join(timeout=_ANIMATION_STOP_SECONDS)
-
-    return _stop
+    return _show
 
 
-def _finalize(
-    client: Any,
-    channel: str,
-    placeholder: Any | None,
-    text: str,
-    blocks: list[Block],
-    stop_animation: Callable[[], None] | None,
-) -> None:
-    if stop_animation is not None:
-        stop_animation()
+def _finalize(client: Any, channel: str, placeholder: Any | None, text: str, blocks: list[Block]) -> None:
     if placeholder and placeholder.get("ts"):
         try:
             client.chat_update(channel=channel, ts=placeholder["ts"], text=text, blocks=blocks)
@@ -167,7 +154,7 @@ def _finalize(
     client.chat_postMessage(channel=channel, text=text, blocks=blocks)
     if placeholder and placeholder.get("ts"):
         try:
-            client.chat_delete(channel=channel, ts=placeholder["ts"])  # don't leave "..." behind
+            client.chat_delete(channel=channel, ts=placeholder["ts"])  # don't leave the step line behind
         except Exception as error:
             logger.warning("Unable to remove loading message: %s", error)
 
@@ -197,20 +184,19 @@ def setup_handlers(
             return
 
         placeholder = _post_loading(client, channel)
-        stop_animation = _start_animation(client, channel, placeholder)
         try:
             key = history.key(channel, thread_ts, user_id)
-            result = agent.answer(question, audience, history.get(key))
+            result = agent.answer(question, audience, history.get(key), _step_hook(client, channel, placeholder))
             if result.outcome != "error":
                 history.add(key, question, result.text)
             blocks = _with_dev_blocks(result.blocks, result.dev_info) if mode else result.blocks
-            _finalize(client, channel, placeholder, result.text, blocks, stop_animation)
+            _finalize(client, channel, placeholder, result.text, blocks)
             if mode == "dev_full":
                 trace = full_trace(result.dev_info, result.evidence)
                 _post_full_trace(client, channel, thread_ts or (placeholder or {}).get("ts"), trace)
         except Exception:
             logger.exception("Error answering %s", user_id or "unknown")
-            _finalize(client, channel, placeholder, CRASHED, ResponseFormatter.format_chat(CRASHED), stop_animation)
+            _finalize(client, channel, placeholder, CRASHED, ResponseFormatter.format_chat(CRASHED))
 
     @app.event("app_mention")
     def handle_app_mention(body: dict[str, Any], client: Any, say: Any, logger: Any) -> None:

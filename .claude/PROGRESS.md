@@ -5,6 +5,18 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-09: the placeholder says what the bot is doing
+- The three cycling dots are gone. The placeholder starts as "Thinking…", becomes "Checking equipment…"
+  (the catalogue group of each tool being called) and then "Writing the answer…", and is rewritten into the
+  answer as before. `Agent.answer` takes an optional `on_step` hook; `handlers.step_text` words it, with
+  `_STEP_NOUNS` for groups whose name does not read well. A new group needs no change.
+- The hook runs on the answering thread, so the animation thread and its late-frame race are removed. Each
+  step is one `chat.update`, at most two per round.
+- Tried first and dropped the same day: Slack's native status (`assistant.threads.setStatus`; the app holds
+  `assistant:write` and Slack accepts it). Slack draws it only inside the thread on the question, and the
+  bot's DMs are flat, so it showed in a thread away from the answer. It would need answers posted in threads.
+- User's note the same day: the 2026-12-03 setup is doing very well in daily use (recorded in `CLAUDE.md`).
+
 ## 2026-12-08: the rental fleet
 - `core_equipment_rentals` reads Core's new `GET /equipment/rentals` (`@authenticated`, Connect `beta`
   3d09794): `units` lists each rental (READY = in at IWT, SHIPPED = out on rent), `levels` counts them by
