@@ -59,7 +59,9 @@ backticks, no parameter value lists, under 14,000 characters), then run
 
 1. `venv\Scripts\python.exe -m src.connectbot.ask "<question>" --user <id>` answers
    it without Slack (add `--channel` for the channel audience). Dollars are masked
-   unless `--show-money`.
+   unless `--show-money`. **It prints text only and drops Slack's native table
+   blocks**, so a table answer looks like it has none: prefix the command with
+   `SLACK_NATIVE_TABLES=false`. The eval report has the same blind spot.
 2. Run the new eval rows: `--eval evals/questions.jsonl --out evals/runs/<stamp>.md
    --only <ids> --max-dollars 0.25`. The summary line gives cost and seconds per question.
 3. Restart: `curl -X POST http://127.0.0.1:3000/ops/api/actions/python/connectbot/restart`

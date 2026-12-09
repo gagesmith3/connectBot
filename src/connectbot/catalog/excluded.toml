@@ -147,6 +147,11 @@ path = "/studhub/parts/attachments"
 reason = "drawing files, not data"
 
 [[excluded]]
+source = "core"
+path = "/studhub/parts/derive"
+reason = "New Stud wizard helper (length rule + material suggestion for typed input); not data on file"
+
+[[excluded]]
 source = "v2"
 path = "/v2/livewire/demand"
 reason = "wire demand history; not yet catalogued"

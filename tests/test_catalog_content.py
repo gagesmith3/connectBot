@@ -75,6 +75,7 @@ EXCLUDED = {
     "/heading/tv",
     "/livewire/demand/line",
     "/studhub/parts/attachments",
+    "/studhub/parts/derive",
     "/v2/livewire/demand",
     "/v2/livewire/demand/history",
     "/v2/livewire/demand/lines",

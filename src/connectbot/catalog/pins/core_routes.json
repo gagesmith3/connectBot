@@ -415,6 +415,15 @@
   ],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/studhub/parts/derive": {
+  "allowed": [
+   "length",
+   "size",
+   "materialCode",
+   "flange"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/studhub/sellable-parts": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

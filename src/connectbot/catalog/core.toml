@@ -444,10 +444,10 @@ name = "core_equipment_rentals"
 source = "core"
 path = "/equipment/rentals"
 group = "Equipment"
-answers = "The rental fleet right now: which machines and guns are rentals, which are in at IWT and which are out on rent, by model: 'how many rental machines are out', 'is the rental Freedom in'."
-not_for = "Equipment for sale on the shelf: use core_equipment_stock (rentals are never counted as stock). One rental's history: use core_equipment_serial."
-notes = "Live. units lists each rental (status READY = in at IWT, SHIPPED = out on rent); levels counts them by model (ready = in, out = out on rent). Which customer holds a rental is not recorded."
-rows = "units"
+answers = "The rental fleet right now: the rental packages (a machine and its guns, rented as one), which are out on rent and with which customer, since when and when they are due back, and the units in each: 'which rental packages are out', 'who has FREEDOM-1', 'when is the Freedom kit due back'."
+not_for = "Equipment for sale on the shelf: use core_equipment_stock (rentals are never counted as stock). One rental's past trips: use core_equipment_serial (its history has a RENTAL line per trip)."
+notes = "Live. packages lists each kit: customer, shippedDate and dueDate are set while it is out and null when it is home. units lists each rental unit with its packageId (null = a loose unit from before packages; status READY = in at IWT, SHIPPED = out on rent); levels counts units by model (ready = in, out = out on rent)."
+rows = "packages"
 
 # --- Orders (Sage, live) ----------------------------------------------------
 
