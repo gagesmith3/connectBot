@@ -527,7 +527,7 @@ path = "/orders/ship-orders"
 group = "Orders"
 answers = "Box shipments made against one Sage order: shipment number, when and by whom it shipped, pieces and boxes, lots, UPS tracking numbers, and whether it is invoiced in Sage (the invoice number, or pending or refused) (no dollars): 'has order 200088 shipped', 'tracking for order 199865', 'was 200088-1 invoiced'."
 not_for = "Pallet shipments: use core_orders_pallets. What is still to ship on the order: use core_orders_order."
-notes = "Live. Needs the order number. status WAITING is shipped and to be invoiced; ENTERED is in Sage (sageInvoice.number is the invoice when Connect made it); VOID was cancelled and did not ship. Connect has recorded box shipments since 2026-11-23; an order with none listed may still have shipped before that."
+notes = "Live. Needs the order number. status WAITING is shipped and to be invoiced; ENTERED is in Sage (sageInvoice.number is the invoice when Connect made it; keyedInvoice.number and .date are the Sage invoice that billed one the office keyed by hand, and null there means not known, never not invoiced); VOID was cancelled and did not ship. Connect has recorded box shipments since 2026-11-23; an order with none listed may still have shipped before that."
 rows = "data"
 sample.order = "200088"
 # The note typed when a shipment is marked entered is free text from staff: the bot does not read it.

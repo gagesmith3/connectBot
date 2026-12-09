@@ -24,6 +24,7 @@
  "events[].detail.tracking": "string",
  "events[].detail.warnings": "array",
  "invoiceDate": "string",
+ "keyedInvoice": "null",
  "lines": "array",
  "lines[]": "object",
  "lines[].cartons": "integer",

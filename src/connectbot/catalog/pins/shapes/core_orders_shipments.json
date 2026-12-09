@@ -11,6 +11,7 @@
  "data[].enteredBy": "string",
  "data[].enteredNote": "string",
  "data[].invoiceDate": "string",
+ "data[].keyedInvoice": "null",
  "data[].lines": "array",
  "data[].lines[]": "object",
  "data[].lines[].cartons": "integer",
