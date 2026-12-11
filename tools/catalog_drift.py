@@ -8,7 +8,7 @@ value or a key. Exit 1 when anything differs (without --update).
 What it checks:
   - Core GET routes in E:\\laragon\\www\\routes\\api.php, and each route's allowed
     query parameters (Core answers ?zzprobe=1 with a 400 listing them)
-  - FastAPI /v2 GET routes and parameters from /openapi.json
+  - FastAPI /v2 GET routes, parameters and their descriptions from /openapi.json
   - the response shape (field path -> JSON type) of every catalogued entry
 """
 
@@ -102,8 +102,14 @@ def v2_routes(openapi: dict[str, Any]) -> dict[str, dict[str, Any]]:
             item: dict[str, Any] = {"name": p["name"], "in": p["in"], "required": bool(p.get("required")), "type": kind}
             if enum:
                 item["enum"] = enum
+            if p.get("description"):
+                item["description"] = p["description"]
             params.append(item)
         routes[path] = {"params": params}
+        # What the endpoint answers: written once in connectFastAPI's descriptions.toml.
+        for field, key in (("answers", "x-answers"), ("not_for", "x-not-for"), ("notes", "x-notes")):
+            if ops["get"].get(key):
+                routes[path][field] = ops["get"][key]
     return routes
 
 

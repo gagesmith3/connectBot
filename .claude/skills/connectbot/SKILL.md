@@ -26,6 +26,14 @@ or `v2_<context>_<thing>`.
       and `params.<name> = "description"`. Core parameters must be ones Core lists as
       allowed; `/v2` parameter types come from the openapi pin. A path parameter needs
       `sample.<name>` or `sample_from` so the drift tool can fetch a sample.
+      **A `/v2` entry's text is not written here.** `answers`, `not_for`, `notes` and
+      the parameter descriptions live in connectFastAPI's
+      `src/connectfastapi/v2/descriptions.toml` and arrive through the openapi pin; the
+      loader turns a route that text names into its tool name. A `v2.toml` entry is
+      `name`, `source`, `path`, `group`, `rows` and the money fields. It states one of
+      the text fields only to say something different to the bot's users, such as who
+      may see dollars (`v2_sales_items`). To fix a `/v2` tool's wording, edit
+      descriptions.toml, restart FastAPI and re-pin.
 - [ ] **Pins.** `venv\Scripts\python.exe tools\catalog_drift.py --env-file .env --update`
       rewrites `pins/` (Core routes, `/v2` openapi, the entry's response shape). It is
       read-only against the APIs and prints paths and field names, never values.

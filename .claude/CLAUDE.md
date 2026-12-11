@@ -135,7 +135,9 @@ question needs a figure neither returns, the fix is an endpoint there (`/core-ap
 
 **The catalogue** (`src/connectbot/catalog/`) is the single list of what the bot can
 read: `core.toml` and `v2.toml` hold one `[[entry]]` per endpoint (what it answers,
-what it is not for, parameters, money rules), `excluded.toml` lists every GET left
+what it is not for, parameters, money rules; **a `/v2` entry's text is written in
+connectFastAPI's `v2/descriptions.toml`** and arrives through the openapi pin, so
+`v2.toml` holds only the bot's own fields), `excluded.toml` lists every GET left
 out with a reason, `defaults.toml` holds the help groups and the money patterns,
 and `pins/` holds the Core route list, the `/v2` openapi and each entry's response
 shape. The tool definitions, the help text and the gate's rules are all

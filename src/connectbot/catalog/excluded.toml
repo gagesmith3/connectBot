@@ -170,3 +170,18 @@ reason = "wire demand history; not yet catalogued"
 source = "v2"
 path = "/v2/livewire/demand/lots"
 reason = "wire demand history; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/heading/backlog"
+reason = "backlog at a point in time, built for the Planning page; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/livewire/usage"
+reason = "wire used by vendor, material and diameter; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/platform/compute/jobs"
+reason = "per-job health, built for the Task Manager; v2_platform_compute_runs answers the bot's questions"

@@ -7,6 +7,12 @@ pins). The loader validates every entry against the pinned Core route list and
 the pinned FastAPI openapi, so a parameter Core does not accept, or a /v2
 parameter that does not exist, fails at load time rather than in Slack.
 
+A /v2 entry's text (answers, not_for, notes, parameter descriptions) is written
+once, in connectFastAPI's descriptions.toml, and reaches here through the
+openapi pin. A v2.toml entry states one of them only to say something different
+to the bot's users, such as who may see dollars. The pinned text names other
+endpoints by route; the loader turns a route the catalogue has into its tool name.
+
 Files in this directory:
   defaults.toml   groups (with their help-text summary) and the money patterns
   core.toml       [[entry]] for Core API GETs
@@ -31,6 +37,8 @@ CATALOG_DIR = Path(__file__).resolve().parent
 _NAME = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 _PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _TYPES = {"string", "integer", "number", "boolean"}
+_ROUTE_IN_TEXT = re.compile(r"`(/(?:v2|api/v1)/[^`\s]+)`")
+_TEXT_FIELDS = ("answers", "not_for", "notes")
 
 
 class CatalogError(ValueError):
@@ -135,13 +143,21 @@ def load_catalog(directory: Path | None = None) -> tuple[list[Entry], list[Exclu
     pins = load_pins(directory)
     entries: list[Entry] = []
     seen: set[str] = set()
-    for file, source in (("core.toml", "core"), ("v2.toml", "v2")):
-        for raw in _read_toml(directory / file).get("entry", []):
-            entry = _build_entry(raw, source, defaults, pins)
-            if entry.name in seen:
-                raise CatalogError(f"duplicate entry name {entry.name}")
-            seen.add(entry.name)
-            entries.append(entry)
+    raw_entries = [
+        (raw, source)
+        for file, source in (("core.toml", "core"), ("v2.toml", "v2"))
+        for raw in _read_toml(directory / file).get("entry", [])
+    ]
+    tool_names = {
+        ("/api/v1" if source == "core" else "") + str(raw.get("path", "")): str(raw.get("name", ""))
+        for raw, source in raw_entries
+    }
+    for raw, source in raw_entries:
+        entry = _build_entry(raw, source, defaults, pins, tool_names)
+        if entry.name in seen:
+            raise CatalogError(f"duplicate entry name {entry.name}")
+        seen.add(entry.name)
+        entries.append(entry)
     excluded = [
         Excluded(source=x["source"], path=x["path"], reason=x["reason"])
         for x in _read_toml(directory / "excluded.toml").get("excluded", [])
@@ -152,7 +168,19 @@ def load_catalog(directory: Path | None = None) -> tuple[list[Entry], list[Exclu
     return entries, excluded
 
 
-def _build_entry(raw: Mapping[str, Any], expected_source: str, defaults: Defaults, pins: Pins) -> Entry:
+def _tool_names_for_routes(text: str, tool_names: Mapping[str, str]) -> str:
+    """`/v2/sales/totals` -> v2_sales_totals, for a route the catalogue has; any other route stays as written."""
+    return _ROUTE_IN_TEXT.sub(lambda m: tool_names.get(m.group(1)) or m.group(0), text)
+
+
+def _build_entry(
+    raw: Mapping[str, Any],
+    expected_source: str,
+    defaults: Defaults,
+    pins: Pins,
+    tool_names: Mapping[str, str] | None = None,
+) -> Entry:
+    tool_names = tool_names or {}
     name = str(raw.get("name", ""))
     where = name or "<unnamed>"
     if not _NAME.match(name):
@@ -170,14 +198,19 @@ def _build_entry(raw: Mapping[str, Any], expected_source: str, defaults: Default
     group = raw.get("group", "")
     if group not in defaults.groups:
         raise CatalogError(f"{where}: group {group!r} is not in defaults.toml [groups]")
+    pinned_text = pins.v2_openapi.get(path, {}) if source == "v2" else {}
+    text = {
+        field: str(raw.get(field) or _tool_names_for_routes(str(pinned_text.get(field, "")), tool_names)).strip()
+        for field in _TEXT_FIELDS
+    }
     for field in ("answers", "not_for"):
-        if not str(raw.get(field, "")).strip():
+        if not text[field]:
             raise CatalogError(f"{where}: {field} is required")
     audience = raw.get("audience", "all")
     if audience not in ("all", "sales"):
         raise CatalogError(f"{where}: audience must be all or sales")
 
-    params = _build_params(where, source, path, raw.get("params", {}), pins)
+    params = _build_params(where, source, path, raw.get("params", {}), pins, tool_names)
     rows = raw.get("rows", "")
     sample = raw.get("sample", {})
     sample_from = raw.get("sample_from", {})
@@ -186,9 +219,9 @@ def _build_entry(raw: Mapping[str, Any], expected_source: str, defaults: Default
         source=source,
         path=path,
         group=group,
-        answers=str(raw["answers"]).strip(),
-        not_for=str(raw["not_for"]).strip(),
-        notes=str(raw.get("notes", "")).strip(),
+        answers=text["answers"],
+        not_for=text["not_for"],
+        notes=text["notes"],
         params=params,
         rows=rows or None,
         audience=audience,
@@ -211,7 +244,14 @@ def _sales_only(where: str, raw: Any, params: tuple[Param, ...]) -> tuple[tuple[
     return tuple((str(k), tuple(str(v) for v in values)) for k, values in raw.items())
 
 
-def _build_params(where: str, source: str, path: str, raw_params: Mapping[str, Any], pins: Pins) -> tuple[Param, ...]:
+def _build_params(
+    where: str,
+    source: str,
+    path: str,
+    raw_params: Mapping[str, Any],
+    pins: Pins,
+    tool_names: Mapping[str, str],
+) -> tuple[Param, ...]:
     path_names = _PATH_PARAM.findall(path)
     for needed in path_names:
         if needed not in raw_params:
@@ -227,6 +267,17 @@ def _build_params(where: str, source: str, path: str, raw_params: Mapping[str, A
         if route is None:
             raise CatalogError(f"{where}: {path} is not in the pinned /v2 openapi")
         openapi_params = {p["name"]: p for p in route.get("params", [])}
+        # A parameter the pin describes is offered without an entry of its own, in the pin's order.
+        described = {
+            name: _tool_names_for_routes(str(p["description"]), tool_names)
+            for name, p in openapi_params.items()
+            if p.get("description")
+        }
+        for unknown in raw_params:
+            if unknown not in openapi_params:
+                raise CatalogError(f"{where}: {unknown!r} is not a parameter of {path} in the openapi pin")
+        merged = {name: raw_params.get(name, described.get(name)) for name in openapi_params}
+        raw_params = {name: spec for name, spec in merged.items() if spec is not None}
 
     params: list[Param] = []
     for pname, spec in raw_params.items():

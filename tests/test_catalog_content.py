@@ -80,6 +80,9 @@ EXCLUDED = {
     "/v2/livewire/demand/history",
     "/v2/livewire/demand/lines",
     "/v2/livewire/demand/lots",
+    "/v2/heading/backlog",
+    "/v2/livewire/usage",
+    "/v2/platform/compute/jobs",
 }
 
 

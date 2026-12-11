@@ -1,43 +1,53 @@
 {
  "/v2/equipment/activity": {
+  "answers": "Official counts of units built, shipped, assigned, unassigned and in/out of repair, per day, month, year or total, by model, name or type. 'How many Quick Shots did we build last year' is answered here.",
+  "not_for": "Units sold to customers: use `/v2/sales/equipment`. Which units: use `/v2/equipment/activity/units`. Repairs closed, or what happened on a repair: use `/v2/equipment/repair-events`.",
+  "notes": "Equipment activity starts 2025-01-24: meta.recordsFrom is the first day counted, and there are no counts before it. period = day | month | year | total; groupBy = model | name | type | total. name takes the stored code exactly. Machines: QUICKSHOT (Quick Shot), MODULAR, FREEDOM, LIBERTY, TITAN, TITAN GFX, ATLAS, FUSION 600, FUSION 1000. Guns: A2, A3, C1, C2, CA, Ci, G1, M1, S1, S2, S3. If unsure of a code, groupBy name with no name filter. A machine's total with its split by spec is two calls: groupBy name, then groupBy model with the same name.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, month, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "model (one row per type + machine + spec: the split by spec), name (one row per machine: the machine total), type or total.",
     "in": "query",
     "name": "groupBy",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MACHINE, GUN, WELD HEAD or FEEDER BOWL.",
     "in": "query",
     "name": "type",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Stored model code from the notes, e.g. QUICKSHOT. A display name such as Quick Shot returns no rows.",
     "in": "query",
     "name": "name",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Stored spec code, the variant of the machine in name, e.g. for QUICKSHOT: STD, GRIZZLY 1/4 or PINWELDER. Take it from a groupBy model result; a guessed value returns no rows.",
     "in": "query",
     "name": "spec",
     "required": false,
@@ -46,50 +56,61 @@
   ]
  },
  "/v2/equipment/activity/units": {
+  "answers": "The individual units behind the activity counts: which serials were built, shipped, assigned, unassigned or in/out of repair, and when.",
+  "not_for": "Counts: use `/v2/equipment/activity`.",
+  "notes": "Equipment activity starts 2025-01-24. activity = built | shipped | assigned | unassigned | repairIn | repairOut.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "built, shipped, assigned, unassigned, repairIn or repairOut.",
     "in": "query",
     "name": "activity",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MACHINE, GUN, WELD HEAD or FEEDER BOWL.",
     "in": "query",
     "name": "type",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Stored model code from the notes, e.g. QUICKSHOT. A display name such as Quick Shot returns no rows.",
     "in": "query",
     "name": "name",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Stored spec code, the variant of the machine in name, e.g. for QUICKSHOT: STD, GRIZZLY 1/4 or PINWELDER. Take it from a groupBy model result; a guessed value returns no rows.",
     "in": "query",
     "name": "spec",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this serial number.",
     "in": "query",
     "name": "serial",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most units to return (default 1000).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -98,20 +119,26 @@
   ]
  },
  "/v2/equipment/build-needs/daily": {
+  "answers": "What open builds still needed built, and which parts were short, on past days.",
+  "not_for": "Right now: use `/api/v1/equipment/build-needs`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -120,26 +147,33 @@
   ]
  },
  "/v2/equipment/builds/daily": {
+  "answers": "Open equipment build requests as they stood on past days (stage, due date, lines assigned).",
+  "not_for": "Open builds right now: use `/api/v1/equipment/builds`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this build reference.",
     "in": "query",
     "name": "ref",
     "required": false,
@@ -148,32 +182,40 @@
   ]
  },
  "/v2/equipment/events": {
+  "answers": "The equipment history log, newest first: every built, shipped, assigned, moved or repaired event, by serial and type.",
+  "not_for": "Counts per period or model: use `/v2/equipment/activity`.",
+  "notes": "Equipment activity starts 2025-01-24.",
   "params": [
    {
+    "description": "Only this serial number.",
     "in": "query",
     "name": "serial",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this event type.",
     "in": "query",
     "name": "type",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most events to return (default 1000).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -182,20 +224,26 @@
   ]
  },
  "/v2/equipment/overview/daily": {
+  "answers": "The equipment dashboard figures as they stood at the end of past days: units in stock, open builds, open repairs, owed to ship.",
+  "not_for": "Right now: use `/api/v1/equipment/stock` / `/api/v1/equipment/builds` / `/api/v1/equipment/repairs`. Counts built or shipped in a period: use `/v2/equipment/activity`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started; earlier days have no row.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -204,26 +252,33 @@
   ]
  },
  "/v2/equipment/owed/daily": {
+  "answers": "Each machine, gun, weld head or feeder bowl line an open customer build still owed, per day (the lines behind to-ship counts).",
+  "not_for": "Totals by type: use `/v2/equipment/to-ship/daily`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MACHINE, GUN, WELD HEAD or FEEDER BOWL.",
     "in": "query",
     "name": "type",
     "required": false,
@@ -232,32 +287,40 @@
   ]
  },
  "/v2/equipment/repair-events": {
+  "answers": "The repair log and each repair's receipt, newest first: stage changes, notes, who and when. Answers closed or past repairs.",
+  "not_for": "Repairs open right now: use `/api/v1/equipment/repairs`.",
+  "notes": "Equipment activity starts 2025-01-24.",
   "params": [
    {
+    "description": "Only this repair reference.",
     "in": "query",
     "name": "repair",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "true to list only stage changes.",
     "in": "query",
     "name": "stageChangesOnly",
     "required": false,
     "type": "boolean"
    },
    {
+    "description": "Most events to return (default 1000).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -266,26 +329,33 @@
   ]
  },
  "/v2/equipment/repairs/daily": {
+  "answers": "Open repair tickets as they stood on past days (stage, customer, serials). Use it for repairs that are now closed.",
+  "not_for": "Open repairs right now: use `/api/v1/equipment/repairs`. The step-by-step repair log: use `/v2/equipment/repair-events`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this repair reference.",
     "in": "query",
     "name": "ref",
     "required": false,
@@ -294,20 +364,26 @@
   ]
  },
  "/v2/equipment/stock/daily": {
+  "answers": "Finished units on the shelf by model on past days (stock history).",
+  "not_for": "Stock right now: use `/api/v1/equipment/stock`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -316,20 +392,26 @@
   ]
  },
  "/v2/equipment/to-ship/daily": {
+  "answers": "Equipment owed to ship by type (machines, guns, weld heads, feeder bowls) on past days: to build, to ship, overdue, due soon.",
+  "not_for": "Right now: use `/api/v1/equipment/build-needs` (its toShip block). The individual owed lines: use `/v2/equipment/owed/daily`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -338,26 +420,33 @@
   ]
  },
  "/v2/equipment/units/daily": {
+  "answers": "The unit register (every serial, its status, location and owner) as it stood on past days.",
+  "not_for": "One serial right now: use `/api/v1/equipment/serials/{serial}`. How many were built or shipped: use `/v2/equipment/activity`.",
+  "notes": "Equipment activity starts 2025-01-24. Daily snapshots exist only from the day the snapshot job started.",
   "params": [
    {
+    "description": "One day.",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "First day of a range.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day of a range.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this serial number.",
     "in": "query",
     "name": "serial",
     "required": false,
@@ -365,15 +454,41 @@
    }
   ]
  },
- "/v2/heading/days": {
+ "/v2/heading/backlog": {
+  "answers": "The heading backlog reading nearest before a given time: what the backlog stood at when a shift started or ended.",
+  "not_for": "Backlog per day over a range: use `/v2/heading/totals` or `/v2/heading/days`. The backlog right now: use `/api/v1/heading/planning`.",
+  "notes": "Readings are taken every quarter hour, Mon-Fri 07:00-18:45, from 2026-07-13. data is null when there is no reading within maxAgeMinutes before `at`: say 'no reading', never 0.",
   "params": [
    {
+    "description": "The time to read at, plant time with no offset, e.g. 2026-12-10T07:00:00.",
+    "in": "query",
+    "name": "at",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "Oldest reading to accept, in minutes before `at` (default 60).",
+    "in": "query",
+    "name": "maxAgeMinutes",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/heading/days": {
+  "answers": "Each stored day: its plan, the recorded end-of-day figures, the backlog, and the studs the machines counted (the rows behind `/v2/heading/totals`).",
+  "not_for": "Period totals: use `/v2/heading/totals`.",
+  "notes": "Each period has daysStored and provisionalDays. Today is a part day until 00:20 the next morning: say 'so far' for any period with provisionalDays > 0. A day with daysStored 0 was never read: say 'not recorded', never 0. Records start 2025-01-21. planStatus ACTIVE on a past day means nobody closed the plan, so recorded figures are null.",
+  "params": [
+   {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -382,32 +497,40 @@
   ]
  },
  "/v2/heading/headers": {
+  "answers": "Headers ranked by percent of plan (actual studs / planned studs) over a range: best and worst headers; or one header over time (header + period).",
+  "not_for": "Fleet totals: use `/v2/heading/totals`. A header right now: use `/api/v1/heading/headers/{id}`.",
+  "notes": "Each period has daysStored and provisionalDays. Today is a part day until 00:20 the next morning: say 'so far' for any period with provisionalDays > 0. A day with daysStored 0 was never read: say 'not recorded', never 0. Records start 2025-01-21. A header with ranked false is listed apart with its reason (noPlan or noMachineData), never as the worst at 0 percent. SP-21-3 is stored as SP21-3.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, week, month, quarter, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "One header's name, e.g. SP21-1 or CARLO_SALVI.",
     "in": "query",
     "name": "header",
     "required": false,
     "type": "string"
    },
    {
+    "description": "desc (best first) or asc (worst first).",
     "in": "query",
     "name": "order",
     "required": false,
@@ -416,20 +539,26 @@
   ]
  },
  "/v2/heading/headers/daily": {
+  "answers": "Each header's stored days: planned and actual studs, hours, rate and uptime as the Core API gave them (the rows behind `/v2/heading/headers`).",
+  "not_for": "Rankings or period totals: use `/v2/heading/headers`.",
+  "notes": "Each period has daysStored and provisionalDays. Today is a part day until 00:20 the next morning: say 'so far' for any period with provisionalDays > 0. A day with daysStored 0 was never read: say 'not recorded', never 0. Records start 2025-01-21.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "One header's name.",
     "in": "query",
     "name": "header",
     "required": false,
@@ -438,8 +567,12 @@
   ]
  },
  "/v2/heading/summary": {
+  "answers": "Heading studs today, week to date, month to date, quarter to date and year to date, against plan (studs, hours, rate, uptime) and against last year, with the heading backlog at the start and end.",
+  "not_for": "Live per-header status right now: use `/api/v1/heading/planning`. Any other range or a series: use `/v2/heading/totals`.",
+  "notes": "Each period has daysStored and provisionalDays. Today is a part day until 00:20 the next morning: say 'so far' for any period with provisionalDays > 0. A day with daysStored 0 was never read: say 'not recorded', never 0. Records start 2025-01-21. 'Actual studs' is the machines' whole-day count; `recorded` is the end-of-day entry and may be null.",
   "params": [
    {
+    "description": "The day to summarise (default today).",
     "in": "query",
     "name": "date",
     "required": false,
@@ -448,26 +581,33 @@
   ]
  },
  "/v2/heading/totals": {
+  "answers": "Fleet studs against plan, hours run, rate, uptime and backlog per day, week, month, quarter or year over any range, optionally against the prior year.",
+  "not_for": "Per header: use `/v2/heading/headers`. Today live: use `/api/v1/heading/planning`.",
+  "notes": "Each period has daysStored and provisionalDays. Today is a part day until 00:20 the next morning: say 'so far' for any period with provisionalDays > 0. A day with daysStored 0 was never read: say 'not recorded', never 0. Records start 2025-01-21. 'Actual studs' is the machines' whole-day count; `recorded` is the end-of-day entry and may be null.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, week, month, quarter, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "priorYear to add each period's prior year.",
     "in": "query",
     "name": "compare",
     "required": false,
@@ -476,8 +616,12 @@
   ]
  },
  "/v2/livewire/demand": {
+  "answers": "Wire demand per line for one day, most urgent first: pounds required by the queued lots, pounds covered by stock and open orders, pounds short, the run-out date and the order-by date. Answers 'what wire do we need to order'.",
+  "not_for": "The lots and spools behind one line: use `/v2/livewire/demand/lines`. How a line changed over days: use `/v2/livewire/demand/history`. Spools on hand right now: use `/api/v1/livewire/spools`.",
+  "notes": "Stored once a morning (06:00). Lines come SHORT, then ORDER_SOON, then OK. meta holds the day's totals and the settings it ran under; meta.stockLbs counts every SHED spool, so it can exceed the sum of the lines' stockLbs.",
   "params": [
    {
+    "description": "The day (default the latest stored day).",
     "in": "query",
     "name": "date",
     "required": false,
@@ -486,14 +630,19 @@
   ]
  },
  "/v2/livewire/demand/history": {
+  "answers": "Each wire line's status, pounds short, run-out date and order-by date per stored day: how a shortage developed or cleared.",
+  "not_for": "One day in full: use `/v2/livewire/demand`.",
+  "notes": "A range spans at most 92 days. Days compute did not store have no rows. isFinal false marks a day still moving.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
@@ -502,14 +651,19 @@
   ]
  },
  "/v2/livewire/demand/lines": {
+  "answers": "One wire line in full for a day: the lots that need it, and the spools and open orders that fit it with what each lot drew.",
+  "not_for": "Every line at a glance: use `/v2/livewire/demand`.",
+  "notes": "A spool fits a line on the same material code and a wire diameter inside the line's range. A spool that fits two lines shows under both: allocatedToLine is what this line drew, allocatedLbs its total.",
   "params": [
    {
+    "description": "The line's lineKey from `/v2/livewire/demand`, e.g. CODE|min|max.",
     "in": "query",
     "name": "key",
     "required": true,
     "type": "string"
    },
    {
+    "description": "The day (default the latest stored day).",
     "in": "query",
     "name": "date",
     "required": false,
@@ -518,26 +672,32 @@
   ]
  },
  "/v2/livewire/demand/lots": {
+  "answers": "The day's queued lots behind wire demand, filtered: the lots not scheduled on a header (with the reason) and the lots with no known wire weight.",
+  "not_for": "Demand totals per line: use `/v2/livewire/demand`.",
   "params": [
    {
+    "description": "The day (default the latest stored day).",
     "in": "query",
     "name": "date",
     "required": false,
     "type": "string"
    },
    {
+    "description": "false for the unscheduled lots, true for the scheduled ones.",
     "in": "query",
     "name": "scheduled",
     "required": false,
     "type": "boolean"
    },
    {
+    "description": "unknown for the lots with no wire weight.",
     "in": "query",
     "name": "weightBasis",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this line's lots (a lineKey).",
     "in": "query",
     "name": "line",
     "required": false,
@@ -545,15 +705,38 @@
    }
   ]
  },
- "/v2/platform/compute/runs": {
+ "/v2/livewire/usage": {
+  "answers": "Pounds of wire used over the last 30, 90, 180 and 365 days, by vendor, by material and by wire diameter, as of the latest stored day.",
+  "not_for": "Wire needed for the lots ahead: use `/v2/livewire/demand`. Spools on hand right now: use `/api/v1/livewire/spools`.",
+  "notes": "Rewritten hourly in business hours. Nothing stored yet is an empty list with a null snapshotDate.",
   "params": [
    {
+    "description": "vendor, material or wire_dia (default all three).",
+    "in": "query",
+    "name": "dimension",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/platform/compute/jobs": {
+  "answers": "Each v2 compute job's latest run, with how many times it ran and failed in the last 24 hours, newest first. Answers 'is compute healthy' and 'which job is failing'.",
+  "not_for": "Every run of one job: use `/v2/platform/compute/runs`. When a job is due next: use `/v2/platform/compute/schedule`.",
+  "params": []
+ },
+ "/v2/platform/compute/runs": {
+  "answers": "Recent runs of the v2 compute jobs (equipment, sales, heading history loaders), newest first: job, start, end, status, rows written.",
+  "not_for": "When each job is scheduled: use `/v2/platform/compute/schedule`. Whether the APIs are up right now: use `/api/v1/health`.",
+  "params": [
+   {
+    "description": "Only this job, e.g. heading_today or sales_today.",
     "in": "query",
     "name": "jobName",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most runs to return (default 50).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -562,41 +745,52 @@
   ]
  },
  "/v2/platform/compute/schedule": {
+  "answers": "Every compute job's schedule (interval or nightly times) and tier, as compute last published it. Answers 'when was your last data update' together with `/v2/platform/compute/runs`.",
+  "not_for": "Whether a run succeeded: use `/v2/platform/compute/runs`.",
   "params": []
  },
  "/v2/sales/customers": {
+  "answers": "Customers ranked by sales dollars in a range, or one named customer's sales (search), with order counts and share of the total.",
+  "not_for": "What a customer bought: use `/v2/sales/items` with customerId. Their orders: use `/v2/sales/orders`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. The studs/equipment split is a newer definition than the roundup email: studs means studs and related fasteners (push nuts, weld nuts, ferrules); every 8-, 9- and AC item is an accessory; labor (1-IWT100001) is in other. Day totals equal the roundup's. There is no sales target or quota anywhere: say so if asked.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Customer id or name (any case).",
     "in": "query",
     "name": "search",
     "required": false,
     "type": "string"
    },
    {
+    "description": "STUD, EQUIPMENT or OTHER.",
     "in": "query",
     "name": "category",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MAIN, ACCESSORY or AUTOMATION.",
     "in": "query",
     "name": "equipGroup",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most customers (default 50).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -605,44 +799,54 @@
   ]
  },
  "/v2/sales/equipment": {
+  "answers": "Equipment sold: units by model, type or group (main equipment, accessories, automation) per period. 'How many Quick Shots did we sell last year' and 'how many modulars this year' are answered here.",
+  "not_for": "Units built: use `/v2/equipment/activity`. Stud items: use `/v2/sales/items`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. Main equipment is machines, guns and resale welders (Hybroco, Davis Arc Grizzly) under their own model names; every 8-, 9- and AC item is an accessory; automation is weld heads and feeder bowls. units is null on accessory rows. This split is a newer definition than the roundup email; totals match. There is no sales target or quota anywhere: say so if asked. Versus last year: a day or week compares with the same weekdays 364 days back; month, quarter and year use calendar dates. model takes the stored code exactly. Machines: QUICKSHOT (Quick Shot), MODULAR, FREEDOM, LIBERTY, TITAN, TITAN GFX, ATLAS, FUSION 600, FUSION 1000. Guns: A2, A3, C1, C2, CA, Ci, G1, M1, S1, S2, S3. Resale: GRIZZLY, GRIZZLY MAX, GRIZZLY PRO, HYBROCO PIN, HYBROCO STUD, HYBROCO XL. If unsure of a code, groupBy model with no model filter. Sage records the machine, never its spec: sales have no split by spec.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, week, month, quarter, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "group, type, model or item.",
     "in": "query",
     "name": "groupBy",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MAIN, ACCESSORY or AUTOMATION.",
     "in": "query",
     "name": "equipGroup",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MACHINE, GUN, WELD HEAD or FEEDER BOWL, nothing else: any other value returns no rows. MACHINE covers every stud welder sold, IWT-built and resale (Grizzly, Hybroco).",
     "in": "query",
     "name": "type",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Stored model code from the notes, e.g. QUICKSHOT. A display name such as Quick Shot returns no rows.",
     "in": "query",
     "name": "model",
     "required": false,
@@ -651,50 +855,61 @@
   ]
  },
  "/v2/sales/items": {
+  "answers": "Items (part numbers) ranked by quantity or dollars sold in a range; 'what is our top selling item', and what one customer bought (customerId).",
+  "not_for": "Equipment by model: use `/v2/sales/equipment`. Customers: use `/v2/sales/customers`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. The studs/equipment split is a newer definition than the roundup email: studs means studs and related fasteners (push nuts, weld nuts, ferrules); every 8-, 9- and AC item is an accessory; labor (1-IWT100001) is in other. There is no sales target or quota anywhere: say so if asked.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "STUD, EQUIPMENT or OTHER.",
     "in": "query",
     "name": "category",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MAIN, ACCESSORY or AUTOMATION.",
     "in": "query",
     "name": "equipGroup",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only what this customer bought.",
     "in": "query",
     "name": "customerId",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Item id or description.",
     "in": "query",
     "name": "search",
     "required": false,
     "type": "string"
    },
    {
+    "description": "amount or quantity.",
     "in": "query",
     "name": "sort",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most items (default 50).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -703,56 +918,68 @@
   ]
  },
  "/v2/sales/lines": {
+  "answers": "Order lines with quantity, unit price and dollars: what was on an order, or the lines behind any sales figure.",
+  "not_for": "Ranked items: use `/v2/sales/items`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. The studs/equipment split is a newer definition than the roundup email; totals match. There is no sales target or quota anywhere: say so if asked. With orderNumber no range is needed.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "One order's lines.",
     "in": "query",
     "name": "orderNumber",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this customer.",
     "in": "query",
     "name": "customerId",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Exact item id.",
     "in": "query",
     "name": "item",
     "required": false,
     "type": "string"
    },
    {
+    "description": "STUD, EQUIPMENT or OTHER.",
     "in": "query",
     "name": "category",
     "required": false,
     "type": "string"
    },
    {
+    "description": "MAIN, ACCESSORY or AUTOMATION.",
     "in": "query",
     "name": "equipGroup",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Model name.",
     "in": "query",
     "name": "model",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most lines (default 500).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -761,26 +988,33 @@
   ]
  },
  "/v2/sales/orders": {
+  "answers": "The booked orders in a range, newest first, with each order's dollars: the orders behind a sales figure.",
+  "not_for": "Open orders and what is left to ship: use `/api/v1/orders/open`. Lines on an order: use `/v2/sales/lines`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. There is no sales target or quota anywhere: say so if asked.",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this customer.",
     "in": "query",
     "name": "customerId",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most orders (default 200).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -789,26 +1023,33 @@
   ]
  },
  "/v2/sales/quotes": {
+  "answers": "Sage quotes written in a range, newest first, with each quote's dollars.",
+  "not_for": "Quote totals per period or by customer: use `/v2/sales/quotes/totals`. A quote's priced lines: use `/api/v1/orders/quotes/{id}`.",
+  "notes": "Quotes are complete only from 2026-04-01: a from before that is refused. There is no sales target or quota anywhere: say so if asked.",
   "params": [
    {
+    "description": "First day (2026-04-01 or later).",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Only this customer.",
     "in": "query",
     "name": "customerId",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Most quotes (default 200).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -817,32 +1058,40 @@
   ]
  },
  "/v2/sales/quotes/totals": {
+  "answers": "Quote dollars and count per period, in total or by customer (who we quoted most). 'How do quotes compare with sales' pairs this with `/v2/sales/totals`.",
+  "not_for": "Individual quotes: use `/v2/sales/quotes`.",
+  "notes": "Quotes are complete only from 2026-04-01: a from before that is refused. There is no sales target or quota anywhere: say so if asked.",
   "params": [
    {
+    "description": "First day (2026-04-01 or later).",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, week, month, quarter, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "total or customer.",
     "in": "query",
     "name": "groupBy",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Top customers per period (default 50).",
     "in": "query",
     "name": "limit",
     "required": false,
@@ -851,8 +1100,12 @@
   ]
  },
  "/v2/sales/summary": {
+  "answers": "Sales today, week to date, month to date, quarter to date and year to date, each against the same period last year, with order counts, the studs/equipment/other split and quotes.",
+  "not_for": "Any other range or a per-period series: use `/v2/sales/totals`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. The studs/equipment split is a newer definition than the roundup email: studs means studs and related fasteners (push nuts, weld nuts, ferrules); every 8-, 9- and AC item is an accessory; labor (1-IWT100001) is in other. Day totals equal the roundup's. There is no sales target or quota anywhere: say so if asked. Versus last year: a day or week compares with the same weekdays 364 days back; month, quarter and year use calendar dates.",
   "params": [
    {
+    "description": "The day to summarise (default today).",
     "in": "query",
     "name": "date",
     "required": false,
@@ -861,26 +1114,33 @@
   ]
  },
  "/v2/sales/totals": {
+  "answers": "Sales dollars, orders and quotes per day, week, month, quarter or year over any range, optionally with each period's prior year. 'Break that down by quarter' is answered here.",
+  "not_for": "Today and the to-date periods at once: use `/v2/sales/summary`. Who bought: use `/v2/sales/customers`.",
+  "notes": "Sales are booked by order date from Sage, records from 2015. The studs/equipment split is a newer definition than the roundup email: studs means studs and related fasteners (push nuts, weld nuts, ferrules); every 8-, 9- and AC item is an accessory; labor (1-IWT100001) is in other. Day totals equal the roundup's. There is no sales target or quota anywhere: say so if asked. Versus last year: a day or week compares with the same weekdays 364 days back; month, quarter and year use calendar dates. Quotes are complete only from 2026-04-01 (quotes is null before).",
   "params": [
    {
+    "description": "First day.",
     "in": "query",
     "name": "from",
     "required": false,
     "type": "string"
    },
    {
+    "description": "Last day.",
     "in": "query",
     "name": "to",
     "required": false,
     "type": "string"
    },
    {
+    "description": "day, week, month, quarter, year or total.",
     "in": "query",
     "name": "period",
     "required": false,
     "type": "string"
    },
    {
+    "description": "priorYear to add each period's prior year.",
     "in": "query",
     "name": "compare",
     "required": false,
