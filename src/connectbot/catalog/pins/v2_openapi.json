@@ -286,6 +286,215 @@
    }
   ]
  },
+ "/v2/equipment/parts/daily": {
+  "answers": "Every active equipment part's stock on past days: on hand, minimum, on order, need, and whether it was at or under its minimum (`reorder`). Which parts were under minimum on a day, by vendor; how one part's stock moved day to day.",
+  "not_for": "Stock right now: use `/api/v1/equipment/parts/stock`. How many were used or received in a period: use `/v2/equipment/parts/usage`. What to order: use `/v2/equipment/parts/reorder`.",
+  "notes": "History starts 2026-12-11; earlier days have no rows, and weekends and days compute was down have none either. `reorder` is a minimum set and on hand at or under it; `need` is minimum less on hand less on order, never below 0. On-hand counts are only as good as the last count of the bin and can be negative. `vendor` is the part's primary vendor. `leadTimeDays` is the quoted lead time kept on the part, null when none is set. No costs.",
+  "params": [
+   {
+    "description": "One day.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range (at most 31 days without a filter).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number.",
+    "in": "query",
+    "name": "number",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only parts whose primary vendor is exactly this name.",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "true: only parts at or under their minimum. false: only the rest.",
+    "in": "query",
+    "name": "reorder",
+    "required": false,
+    "type": "boolean"
+   }
+  ]
+ },
+ "/v2/equipment/parts/moves": {
+  "answers": "Every time an equipment part's stock moved: purchase order receipts, receipts with no order, parts a build took and parts a repair took. What was received last week and from whom; which serial or repair used a part; one part's ins and outs.",
+  "not_for": "Totals or a usage rate per part: use `/v2/equipment/parts/usage`. Stock on a day: use `/v2/equipment/parts/daily`. Machines and guns built: use `/v2/equipment/activity`.",
+  "notes": "`qty` is signed: positive came into stock, negative left it. `kind` is received (purchase order receipt, with `vendor`, `orderId`, `poNumber`), received_adhoc (no order), build (`reference` is the serial built), repair and repair_reversal (`reference` is the repair), bom_correction (a one-time fix on 2026-09-28 that moved earlier builds onto raw parts: not a day's demand) or adjustment. Receipts go back to 2026-02; builds only to 2026-09-11 (`meta.usageRecordsFrom`), because earlier build rows cannot be told from subassemblies. `day` is the ledger's date and `movedAt` when it was keyed. Reloaded whole each hour in business hours (`meta.loadedAt`). About 2,500 rows a month, nearly all builds. No costs.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 31 days without `number` or `vendor`, 366 with one).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number.",
+    "in": "query",
+    "name": "number",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only received, received_adhoc, build, repair, repair_reversal, bom_correction or adjustment.",
+    "in": "query",
+    "name": "kind",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only purchase order receipts from exactly this vendor.",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/parts/orders": {
+  "answers": "Equipment part purchase order lines: what is on order and from whom, what an order still owes, when a line was first and last received, and how long it took. Open orders by vendor; every order for one part; orders entered in a period.",
+  "not_for": "Customer sales orders: use `/v2/orders/open/daily` or `/api/v1/orders/open`. Receipts as dated events: use `/v2/equipment/parts/moves`. Stud lots: nothing here.",
+  "notes": "One row per order line, newest order first. `status` is requested (entered, not yet placed), ordered, partial_received, backordered, completed or cancelled; `isOpen` is the first four. `qtyOutstanding` is requested less received on an open line and 0 on a closed one; `meta.qtyOutstanding` sums it. `leadDays` is `orderDate` to `firstReceiptDate`, null until something arrives; `orderDate` is the day the order was entered in Connect, which can be before it was placed. Orders go back to 2026-02, about 30 in all. Reloaded whole each hour. No costs.",
+  "params": [
+   {
+    "description": "Only orders dated on or after this day.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only orders dated on or before this day.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "true: only lines of open orders. false: only completed and cancelled.",
+    "in": "query",
+    "name": "open",
+    "required": false,
+    "type": "boolean"
+   },
+   {
+    "description": "Only this status.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only orders with exactly this vendor.",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number.",
+    "in": "query",
+    "name": "number",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/parts/reorder": {
+  "answers": "Which equipment parts to order now, how many, from which vendor, and by what date: each part's stock, minimum, on order, usage rate, days of cover, lead time and suggested quantity. The reorder list for one vendor; parts that will run under minimum before a new order could arrive.",
+  "not_for": "The plain under-minimum list Connect shows: use `/api/v1/equipment/parts/stock` (`reorder: true`). Wire to order: use `/v2/livewire/demand`. Placing an order: nothing here writes.",
+  "notes": "A suggestion worked out on read, not an order. Stock is the latest daily snapshot (`meta.asOf`). `usedPerDay` is usage over the last `usageDays` days. `leadDays` is the part's quoted lead time (`leadBasis` quoted), else its vendor's median observed one when that is above 0 (observed), else none. Target = minimum + usage during the lead time; `suggestedQty` = target less on hand less on order, rounded up, never under 0. `orderBy` is the day stock falls to the target at the current rate; `overdue` true means it already has, and `orderBy` is today. A negative count is taken as 0, so `suggestedQty` can be less than Connect's `need`. Sorted by vendor, then `orderBy`. `meta.onHandTrusted` is false: counts are only as good as the last count of the bin, so check the bin before ordering on a surprising row. Usage history starts 2026-09-11. No costs.",
+  "params": [
+   {
+    "description": "Only parts whose primary vendor is this name (any letter case).",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number.",
+    "in": "query",
+    "name": "number",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "true: every active part, including those with nothing to order. Default false: only parts with `suggestedQty` above 0.",
+    "in": "query",
+    "name": "all",
+    "required": false,
+    "type": "boolean"
+   },
+   {
+    "description": "How many days of usage the rate rests on, 7 to 366; default 90.",
+    "in": "query",
+    "name": "usageDays",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/equipment/parts/usage": {
+  "answers": "How many of each equipment part were used in a period and how fast: used in builds, used in repairs, received, and the rate per day and per week. The most-used parts; one part's usage rate; whether receipts kept up with usage.",
+  "not_for": "The rows behind a figure: use `/v2/equipment/parts/moves`. What to order: use `/v2/equipment/parts/reorder`. Wire used: use `/v2/livewire/usage`.",
+  "notes": "One row per part with any move in the range, most used first. `used` = `built` + `repaired` (repairs net of reversals). `corrected` is the one-time 2026-09-28 fix and is not in `used`. `usedPerDay` divides by `meta.daysCounted`: calendar days in the range, not counting days before usage history starts on 2026-09-11 (`meta.usageRecordsFrom`), so a range that reaches further back is not diluted. A part with no row was not used or received in the range. Quantities are in the part's own unit and can be fractional. No costs.",
+  "params": [
+   {
+    "description": "First day; default the 90 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number.",
+    "in": "query",
+    "name": "number",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/equipment/parts/vendors": {
+  "answers": "Each equipment parts vendor: how many orders and lines, what is still open, and how long its orders took to arrive (median, shortest, longest days from order to first receipt). Which vendor is slowest; whether a vendor delivers inside its quoted lead time.",
+  "not_for": "Wire vendors: use `/v2/livewire/usage`. One order's lines: use `/v2/equipment/parts/orders`. Plating vendors: nothing stores that yet.",
+  "notes": "Cancelled orders are left out. Lead time is per order line, `orderDate` to first receipt, in calendar days; `linesReceived` says how many lines the figures rest on, and it is small (about 60 lines over 13 vendors since 2026-02), so treat a vendor with one or two orders as an anecdote. A lead time of 0 usually means the order was entered on the day it arrived. `onTime` counts received lines that arrived within the part's quoted lead time, out of `linesQuoted` (received lines whose part has one). No costs.",
+  "params": []
+ },
  "/v2/equipment/repair-events": {
   "answers": "The repair log and each repair's receipt, newest first: stage changes, notes, who and when. Answers closed or past repairs.",
   "not_for": "Repairs open right now: use `/api/v1/equipment/repairs`.",
@@ -705,6 +914,55 @@
    }
   ]
  },
+ "/v2/livewire/spools/daily": {
+  "answers": "Every wire spool that was not empty on past days: material, wire diameter, pounds on it, where it was (SHED, FARM, HEAD) and whose it is. Wire on hand on a day by material; how one spool's weight went down.",
+  "not_for": "Spools right now: use `/api/v1/livewire/spools`. Wire used in a period: use `/v2/livewire/usage`. Whether there is enough wire for the queue: use `/v2/livewire/demand`.",
+  "notes": "History starts 2026-12-11; earlier days have no rows, and weekends and days compute was down have none either. `weight` is pounds on the spool that day. A spool that is on one day and gone the next was emptied.",
+  "params": [
+   {
+    "description": "One day.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range (at most 92 days without a filter).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this spool.",
+    "in": "query",
+    "name": "spoolId",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only spools of this material code.",
+    "in": "query",
+    "name": "materialCode",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only spools at this location: SHED, FARM or HEAD.",
+    "in": "query",
+    "name": "location",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/livewire/usage": {
   "answers": "Pounds of wire used over the last 30, 90, 180 and 365 days, by vendor, by material and by wire diameter, as of the latest stored day.",
   "not_for": "Wire needed for the lots ahead: use `/v2/livewire/demand`. Spools on hand right now: use `/api/v1/livewire/spools`.",
@@ -714,6 +972,97 @@
     "description": "vendor, material or wire_dia (default all three).",
     "in": "query",
     "name": "dimension",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/open/daily": {
+  "answers": "Every open sales order on past days: customer, order date, the board column it sat in (`bucket`) and quantities ordered, shipped and outstanding. How many orders were open on a day, how long an order stayed open, how the open backlog moved.",
+  "not_for": "Open orders right now: use `/api/v1/orders/open`. Dollars: use `/v2/sales/summary` or `/v2/sales/totals`. What was on each order: use `/v2/orders/open/lines/daily`.",
+  "notes": "History starts 2026-12-11; earlier days have no rows, and weekends and days compute was down have none either. Quantities are pieces, not dollars. An order that is on one day and gone the next shipped in full or was closed. No promised ship date exists, so nothing here says an order was late.",
+  "params": [
+   {
+    "description": "One day.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range (at most 31 days without a filter).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this sales order.",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer's orders (the Sage customer id).",
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only orders in this board column: production, release, shipped, review, ordered or todo.",
+    "in": "query",
+    "name": "bucket",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/open/lines/daily": {
+  "answers": "The lines of every open sales order on past days: item, quantity ordered, shipped and outstanding. How much of one item was owed to customers on a day, and on which orders.",
+  "not_for": "Lines right now: use `/api/v1/orders/open`. Dollars or what was invoiced: use `/v2/sales/items`.",
+  "notes": "History starts 2026-12-11; earlier days have no rows, and weekends and days compute was down have none either. `qtyOutstanding` is ordered less shipped, never below 0; an order's lines add up to its `qtyOutstanding` in `/v2/orders/open/daily`. Lines already shipped in full are included with 0 outstanding.",
+  "params": [
+   {
+    "description": "One day.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range (at most 31 days without a filter).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this sales order's lines.",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only lines for this item.",
+    "in": "query",
+    "name": "itemId",
     "required": false,
     "type": "string"
    }
@@ -1143,6 +1492,41 @@
     "description": "priorYear to add each period's prior year.",
     "in": "query",
     "name": "compare",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/stock/daily": {
+  "answers": "Every stud part's quantity on hand on past days, as Sage reported it. How one part's stock moved day to day.",
+  "not_for": "Stock right now: use `/api/v1/studhub/inventory`. Studs made or shipped in a period: use `/v2/heading/totals` or `/v2/sales/items`.",
+  "notes": "History starts 2026-12-11; earlier days have no rows, and weekends and days compute was down have none either. `qtyOnHand` is null where Connect had no Sage quantity for the part; `qtySyncedAt` is when Sage's figure was read. About 1,540 parts a day, so ask for one day or one part.",
+  "params": [
+   {
+    "description": "One day.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range (at most 7 days without a filter).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this stud part.",
+    "in": "query",
+    "name": "partId",
     "required": false,
     "type": "string"
    }

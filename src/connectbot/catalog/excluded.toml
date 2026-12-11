@@ -185,3 +185,53 @@ reason = "wire used by vendor, material and diameter; not yet catalogued"
 source = "v2"
 path = "/v2/platform/compute/jobs"
 reason = "per-job health, built for the Task Manager; v2_platform_compute_runs answers the bot's questions"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/daily"
+reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/stock/daily"
+reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/open/daily"
+reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/open/lines/daily"
+reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/livewire/spools/daily"
+reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/moves"
+reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/usage"
+reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/orders"
+reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/vendors"
+reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/parts/reorder"
+reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"

@@ -83,6 +83,16 @@ EXCLUDED = {
     "/v2/heading/backlog",
     "/v2/livewire/usage",
     "/v2/platform/compute/jobs",
+    "/v2/equipment/parts/daily",
+    "/v2/equipment/parts/moves",
+    "/v2/equipment/parts/orders",
+    "/v2/equipment/parts/reorder",
+    "/v2/equipment/parts/usage",
+    "/v2/equipment/parts/vendors",
+    "/v2/studhub/stock/daily",
+    "/v2/orders/open/daily",
+    "/v2/orders/open/lines/daily",
+    "/v2/livewire/spools/daily",
 }
 
 
