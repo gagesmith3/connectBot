@@ -370,3 +370,38 @@ reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
 source = "v2"
 path = "/v2/platform/tickets/totals"
 reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/repairs/repeats"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/repairs/trips"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/equipment/repairs/turnaround"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/heading/outages"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/heading/outages/summary"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/livewire/receipts"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/livewire/receipts/spools"
+reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"

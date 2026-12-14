@@ -572,6 +572,104 @@
    }
   ]
  },
+ "/v2/equipment/repairs/repeats": {
+  "answers": "Machines and guns that have come in for repair more than once: the serial, how many repairs, the first and last received day, the shortest gap between one repair closing and the next arriving, the repair references and the customers. Which units keep coming back; has this serial been repaired before; repeat repairs.",
+  "not_for": "Each of those repairs in detail: use `/v2/equipment/repairs/trips` with `serial`. Why a unit came back: the root cause is in Connect, on the repair.",
+  "notes": "One row per serial with at least `minRepairs` repairs, over every repair since 2025-03-03, most repairs first. `kind` is machine or gun; a machine and the gun it came in with are separate rows, so one repair can appear under both. `shortestGapDays` runs from a repair's closed day (received day when it has none) to the next one's received day. `openNow` is how many of them are open. Blank serials and the TEST customer are left out. A serial typed differently on two repairs does not match.",
+  "params": [
+   {
+    "description": "Fewest repairs a serial needs to be listed; default 2.",
+    "in": "query",
+    "name": "minRepairs",
+    "required": false,
+    "type": "integer"
+   }
+  ]
+ },
+ "/v2/equipment/repairs/trips": {
+  "answers": "Repairs one row each: reference, machine and gun serial, customer, status and stage, received day, closed day, days to close, whether the unit had been in before, and the list of stages it went through with the days in each. How long was EREP-242 in each stage; every repair for a customer; the repairs closed last month; the history of one serial; the open repairs by age.",
+  "not_for": "The typical turnaround: use `/v2/equipment/repairs/turnaround`. Repair notes, root cause, parts fitted or pictures: open the repair in Connect. Units with several repairs as a ranked list: use `/v2/equipment/repairs/repeats`.",
+  "notes": "One row per repair as it stands at the last hourly load, oldest received first. `status` is OPEN or CLOSED; `stage` is the stage now. `closedOn` and `daysToClose` are null while open and for a closed repair with no close in its log. `ageDays` is days since received for an open repair. `visit` is 1 for a first repair and counts up for each later repair sharing the machine or gun serial; `previousRef` is the one before and `daysSincePrevious` runs from its closed day (its received day when it has none). `stages` is in order; the last one of an open repair has no `leftOn`. `reopened` is true when the log shows it closed and opened again. Serials and references are matched in upper case. TEST customer repairs are left out.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to `to`. Not needed with `ref`, `serial` or `status` OPEN.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Which day `from` and `to` test: received (default) or closed.",
+    "in": "query",
+    "name": "dateField",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this repair, for example EREP-242.",
+    "in": "query",
+    "name": "ref",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only repairs whose machine or gun serial is exactly this.",
+    "in": "query",
+    "name": "serial",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer, exactly as Connect holds the name.",
+    "in": "query",
+    "name": "customer",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only OPEN or CLOSED.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "true for only the repairs on a unit that had been in before.",
+    "in": "query",
+    "name": "repeats",
+    "required": false,
+    "type": "boolean"
+   }
+  ]
+ },
+ "/v2/equipment/repairs/turnaround": {
+  "answers": "How long equipment repairs take: for the repairs closed in a range, the median, average and 90th percentile days from received to closed, the days spent in each stage (RECEIVED, DIAGNOSED, QUOTED, REPAIRED and so on), how many were repeat visits, and what is open now by stage with the oldest. What is our repair turnaround; where do repairs wait longest; how many repairs did we close this year.",
+  "not_for": "The open repairs with customer and stage as Connect lists them: use `/equipment/repairs`. One repair's own timeline: use `/v2/equipment/repairs/trips` with `ref`. Units received and sent back per day: use `/v2/equipment/activity`. Parts used on repairs: use `/v2/equipment/parts/usage`.",
+  "notes": "One object. Everything is whole calendar days (0 is same day); the repair log carried no time of day before 2026-10-05. A repair is closed on the day its status was set to CLOSED in Connect, which can be days after the unit left, so the average is pulled up by repairs closed late and the median is the better typical figure; `closedWithoutDay` counts closed repairs with no such log row, which are in no range. `stages` covers the stages a closed repair moved out of, not the one it closed in; `visits` is how many times repairs passed through it, and a repair sent back to a stage counts twice. Days in RECEIVED run from the received day to the first stage change. `repeatsClosed` are repairs on a serial that had been in before. `openNow`, `openStages` and the oldest are as of now, whatever the range. Repairs for the customer TEST are left out. About 90 repairs close a year, so a month is a small sample.",
+  "params": [
+   {
+    "description": "First closed day; default the 365 days to `to`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last closed day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/equipment/stock/daily": {
   "answers": "Finished units on the shelf by model on past days (stock history).",
   "not_for": "Stock right now: use `/api/v1/equipment/stock`.",
@@ -775,6 +873,55 @@
    }
   ]
  },
+ "/v2/heading/outages": {
+  "answers": "Header outages one row each: which header stopped reporting, when its last signal was, when the alert went out, when it came back and how many minutes it was out. When did SP21-1 go offline last week; what outages happened yesterday; is a header out now.",
+  "not_for": "Why a header stopped or what was wrong with it: nothing records a reason. Planned and actual running time per header: use `/v2/heading/headers/daily`. Whether a header is online right now: use `/heading/headers`.",
+  "notes": "One row per outage that Connect's offline watch alerted in Slack, oldest first, by the day it started. That is a header with a lot assigned whose counter sent nothing for 5 minutes, starting inside the shift (08:00 to 17:00, 15:00 Friday, not lunch); shorter gaps, paused lots and anything that began outside the shift are not here. It measures the counter reporting, which is usually but not always the machine running. `startedAt` is the last signal; `endedAt` is when a 5-minute check next saw it reporting, so times are good to about 5 minutes. `minutes` is wall-clock between the two: an outage left at the end of the day runs until the header is switched on again, often the next morning. `ongoing` is true while it has not come back. Five outages from October and November 2026 were never closed in the log: they have no `endedAt` and no `minutes`, and an outage with no end that started more than 7 days ago is not called ongoing. `reminders` is how many still-offline reminders were sent. `meta.minutes` sums the ended ones.",
+  "params": [
+   {
+    "description": "First day an outage started; default the 31 days to `to`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this header, by name (for example SP21-1, NATIONAL_1).",
+    "in": "query",
+    "name": "header",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/heading/outages/summary": {
+  "answers": "Header outages per header over a range: how many, the total, average and longest minutes out, on how many days, and whether one is still going. Which header drops out most; how much time did outages cost this month.",
+  "not_for": "Each outage with its times: use `/v2/heading/outages`. Uptime percent against the plan: use `/v2/heading/headers/daily`.",
+  "notes": "One row per header that had an alerted outage starting in the range, most outages first; a header with none is not listed. `minutes`, `averageMinutes` and `longestMinutes` cover outages that have ended and are wall-clock, so one left overnight counts the night; do not read them as lost production time. See `/v2/heading/outages` for what counts as an outage. `meta.outages`, `meta.minutes` and `meta.ongoing` are the totals.",
+  "params": [
+   {
+    "description": "First day an outage started; default the 31 days to `to`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/heading/summary": {
   "answers": "Heading studs today, week to date, month to date, quarter to date and year to date, against plan (studs, hours, rate, uptime) and against last year, with the heading backlog at the start and end.",
   "not_for": "Live per-header status right now: use `/api/v1/heading/planning`. Any other range or a series: use `/v2/heading/totals`.",
@@ -909,6 +1056,97 @@
     "description": "Only this line's lots (a lineKey).",
     "in": "query",
     "name": "line",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/livewire/receipts": {
+  "answers": "Wire received per period: spools and pounds, whole or split by vendor, material, alloy code or owner. How much wire did we receive this year; pounds from each vendor by month; how much stainless came in last quarter; who do we buy mild steel from.",
+  "not_for": "Wire on hand now: use `/livewire/spools`. Wire used: use `/v2/livewire/usage`. What wire is needed and when: use `/v2/livewire/demand`. Purchase orders, prices or lead times for wire: nothing records them.",
+  "notes": "Counted from each spool's received day and received weight. Receipts start 2024-10-11: on 2024-10-10 the stock already on hand was entered (113 spools), so that day and anything before it are never counted, and an earlier `from` is moved up (`meta.from`). `pounds` is the weight written at receiving; `spoolsWithoutWeight` counts spools with none, which add nothing. `group` is null for the whole; with `groupBy` it is the vendor, material (for example STAINLESS STEEL), alloy code (302-SS) or owner (IWT or CONSIGNMENT), and `(none)` where the spool has none. Vendor names are as typed: UNKNOWN is a real entry, and CINCINATTI is CINCINNATI misspelt on two spools. Consignment wire is included; filter or group by owner to separate it. `meta.spools` and `meta.pounds` are the totals.",
+  "params": [
+   {
+    "description": "First received day; default 1 January of `to`'s year.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last received day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "day, week (from Monday), month (default), quarter, year or total.",
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "none (default, one row per period), vendor, material, materialCode or owner.",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this vendor, exactly as typed (for example NEVERS).",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this material or alloy code (for example STAINLESS STEEL or 302-SS).",
+    "in": "query",
+    "name": "material",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/livewire/receipts/spools": {
+  "answers": "The spools received in a range, one row each: spool number, received day, vendor, material, alloy code, diameter, heat, owner and pounds. What came in this week; the spools from one vendor last month; when did a heat arrive and from whom.",
+  "not_for": "Totals per period: use `/v2/livewire/receipts`. Where a spool is now or what it weighs now: use `/livewire/spools/{id}`. The mill cert for a heat: use `/livewire/certs`.",
+  "notes": "One row per spool, by received day. The weight is what was written at receiving, not what is left. Spools entered on or before 2024-10-10 (the opening stock) are not listed. With `heat` the whole record is searched. `meta.pounds` is the total.",
+  "params": [
+   {
+    "description": "First received day; default the first of `to`'s month (with `heat`, the start of the record).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last received day; default today (at most 366 days; 1,100 with `heat`).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this vendor, exactly as typed.",
+    "in": "query",
+    "name": "vendor",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this material or alloy code.",
+    "in": "query",
+    "name": "material",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this heat number, exactly.",
+    "in": "query",
+    "name": "heat",
     "required": false,
     "type": "string"
    }
