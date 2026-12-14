@@ -13,8 +13,8 @@ when the file was **last touched**, not necessarily when each feature landed.
 - 13 Core routes the pin had not seen are excluded with reasons (shop-TV feeds, compute feeds, a form helper).
 - The prompt went from 24,600 to 53,400 tokens (open asker), so a cold read is 13 cents. `QUESTION_MAX_DOLLARS`
   is 0.30 in `.env` (user, 2026-12-14); at 0.15 a cold question hit the limit before fetching.
-- Group help text and `map.md` name the new areas. Ten eval rows (`hist-*`); seven ran and passed under the
-  25-cent eval cap, `hist-lots-completed`, `hist-parts-reorder` and `hist-orders-ageing` have not been run.
+- Group help text and `map.md` name the new areas. Ten eval rows (`hist-*`), all run and passed (two runs under the
+  25-cent eval cap).
 
 - The three cycling dots are gone. The placeholder starts as "Thinking…", becomes "Checking equipment…"
   (the catalogue group of each tool being called) and then "Writing the answer…", and is rewritten into the
