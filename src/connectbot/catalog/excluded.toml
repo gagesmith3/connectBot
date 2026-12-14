@@ -305,3 +305,43 @@ reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
 source = "v2"
 path = "/v2/secondary/plating/events"
 reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/open/ageing"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/events"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/lines"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/parts"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/ship-orders"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/summary"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/totals"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/orders/shipping/ups"
+reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"

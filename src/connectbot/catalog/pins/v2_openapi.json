@@ -977,6 +977,27 @@
    }
   ]
  },
+ "/v2/orders/open/ageing": {
+  "answers": "Open sales orders by age: each open order with the days since it was ordered, the quantity still outstanding and its bucket on the Orders board, oldest first, with counts by age band. The oldest open orders; how many orders are over 30 days old; a customer's open orders by age.",
+  "not_for": "Whether an order is late: no promised date is recorded, so age is not lateness. The open orders live, with lines: use `/orders/open`. How the open list changed day to day: use `/v2/orders/open/daily`. Dollars outstanding: not stored here.",
+  "notes": "The latest daily snapshot of the open orders list (`meta.asOf`), not a live read. `ageDays` is calendar days from the order date to that snapshot. `qtyOutstanding` is ordered less shipped over its lines, in each part's own unit. `bucket` is where the order sits on the Orders board: review, todo, ordered, production, release or shipped. `meta.ageBands` counts orders aged 0-7, 8-30, 31-90 and 91+ days; `meta.medianAgeDays` and `meta.oldestAgeDays` cover the rows returned. Blanket and stocking orders stay open for months by design, and the review bucket holds orders from as far back as 2005 that were never closed in Sage, so an old order is not necessarily a problem: filter by `bucket` to leave review out.",
+  "params": [
+   {
+    "description": "Only orders in this bucket: review, todo, ordered, production, release or shipped.",
+    "in": "query",
+    "name": "bucket",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this Sage customer id, exactly.",
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/orders/open/daily": {
   "answers": "Every open sales order on past days: customer, order date, the board column it sat in (`bucket`) and quantities ordered, shipped and outstanding. How many orders were open on a day, how long an order stayed open, how the open backlog moved.",
   "not_for": "Open orders right now: use `/api/v1/orders/open`. Dollars: use `/v2/sales/summary` or `/v2/sales/totals`. What was on each order: use `/v2/orders/open/lines/daily`.",
@@ -1063,6 +1084,229 @@
     "description": "Only lines for this item.",
     "in": "query",
     "name": "itemId",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/events": {
+  "answers": "The shipping logs: ship orders completed and entered in Sage, pallets created, changed, submitted and voided, and sales orders moved between the buckets of the Orders board, with who did it and when. Who completed a ship order; when an order moved to shipped; what happened to a pallet.",
+  "not_for": "What was on a ship order: use `/v2/orders/shipping/lines`. Counts per period: use `/v2/orders/shipping/totals`. A pallet's contents now: use `/orders/pallets/{id}`. STUDHUB lot history: use `/v2/studhub/lot-events`.",
+  "notes": "One row per logged event, oldest first, from 2026-11-12. `source` says which log: ship_order (`ref` is the ship number; actions COMPLETED, SAGE_ENTERED_AUTO, SAGE_ENTERED_MANUAL, INVOICE_REQUESTED, INVOICE_CREATED), pallet (`ref` is the pallet number; CREATED, EDITED, ITEM_ADDED, ITEM_CHANGED, ITEM_REMOVED, SUBMITTED, REOPENED, VOIDED, SAGE_CREDITED, SAGE_RECONCILED) or bucket (`ref` is the sales order number; action MOVED with `fromBucket` and `toBucket`: review, todo, ordered, production, release, shipped). `orderNumber` is null on pallet events because a pallet holds several orders. `detail` is the log's own text, often a short JSON summary, cut at 255 characters. `actor` is the person's initials, or a system name for automatic entries.",
+  "params": [
+   {
+    "description": "First day; default the 7 days to today. Ignored with `orderNumber`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 92 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only ship_order, pallet or bucket.",
+    "in": "query",
+    "name": "source",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only events for this Sage sales order number (ship order and bucket events).",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this action, for example COMPLETED, SUBMITTED or MOVED.",
+    "in": "query",
+    "name": "action",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/lines": {
+  "answers": "Every quantity of a part shipped on a ship order: which part, how many, how many cartons, from which lot and heat, to which customer, on what day. When a part last shipped and to whom; which orders a lot went out on; everything shipped on one sales order.",
+  "not_for": "A ranking of parts: use `/v2/orders/shipping/parts`. Studs packed, before they ship: use `/v2/studhub/packing`. Stock on hand: use `/v2/studhub/stock/daily`. Shipments before 2026-11-23: nothing records the parts on them.",
+  "notes": "One row per lot of a ship order line, oldest first, from 2026-11-23; voided ship orders are left out. `day` is the day the dock completed the ship order. `quantity` is in the part's own unit (studs for a stud part, pieces for equipment). `lotSource` STUDHUB means `lot` is a STUDHUB lot number, LEGACY an older lot typed in, NONE that no lot was recorded (equipment and resale items). `status` is the ship order's. `meta.quantity` sums the rows returned, so filter by `partId` before reading it as one figure.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today. Not needed with `partId`, `orderNumber` or `lot`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this part number, exactly.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this Sage sales order number.",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot number.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/parts": {
+  "answers": "Which parts shipped most in a period: quantity, cartons, how many ship orders and sales orders, and the last day each shipped. The top parts shipped this month; whether a part has shipped lately.",
+  "not_for": "The rows behind a part: use `/v2/orders/shipping/lines` with `partId`. Best sellers by dollars or by orders booked: use `/v2/sales/items`. Anything before 2026-11-23.",
+  "notes": "One row per part, most quantity first (`rank`). Quantities are in each part's own unit, so a stud part with 100,000 pieces outranks a machine with 1: compare like with like. Voided ship orders are left out. Counts what the dock marked shipped in Connect from 2026-11-23, not what Sage invoiced.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/ship-orders": {
+  "answers": "Every ship order the dock completed in Connect: the sales order, the customer, when it was completed, whether Sage has it yet, how many lines, the quantity and cartons. What the dock shipped on a day; every shipment against one sales order; which ship orders are still waiting to be entered in Sage.",
+  "not_for": "The parts and lots on a ship order: use `/v2/orders/shipping/lines`. One ship order live with everything on it: use `/orders/ship-orders/{id}`. Invoice amounts or freight charges: not stored here. Anything before 2026-11-23: the dock did not use ship orders then; use `/v2/orders/shipping/ups`.",
+  "notes": "One row per ship order, oldest first, from 2026-11-23. `shipNumber` is the sales order number, a dash and a sequence (200814-2 is the second shipment against order 200814). `status` WAITING means the dock completed it and it is not yet in Sage; ENTERED means Sage has it (`enteredOn`); VOID means it was taken back. `completedOn` is the day it shipped as far as the dock is concerned. `quantity` sums its lines in each part's own unit. `invoiceStatus` is none, pending, sent or failed for the invoice Connect can create; most are none because the office invoices in Sage. `hasTracking` says whether tracking text was typed on it, not whether UPS has it. With `status` WAITING and no dates, every waiting ship order is returned.",
+  "params": [
+   {
+    "description": "First completed day; default the 31 days to today. Ignored with `orderNumber`, and not needed with `status` WAITING.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last completed day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only ship orders against this Sage sales order number.",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only WAITING, ENTERED or VOID.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this Sage customer id, exactly.",
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/summary": {
+  "answers": "Shipping right now in one answer: UPS shipments, packages and weight today and over the last 7 days, ship orders the dock completed and the quantity on them, and how many ship orders are still waiting to be entered in Sage. What shipped today; how busy was shipping this week.",
+  "not_for": "A trend or a month's figures: use `/v2/orders/shipping/totals`. Whether one order shipped, with tracking numbers: use `/orders/order`. Dollars shipped or invoiced: use `/v2/sales/totals` for bookings; nothing here holds money. On-time shipping: no promised date is recorded anywhere.",
+  "notes": "One object, not a list. The UPS figures count shipments WorldShip processed (parcel only; a truck freight shipment is not in UPS). The ship order figures count what the dock completed in Connect, from 2026-11-23; `quantityWeek` and `quantityToday` add studs and equipment pieces together, so read them as a rough size. `waitingForSage` is ship orders completed and not yet entered in Sage, and `oldestWaitingOn` the oldest of them. The week is the 7 calendar days ending today, from `weekFrom`. Rewritten each hour in business hours (`loadedAt`).",
+  "params": []
+ },
+ "/v2/orders/shipping/totals": {
+  "answers": "Per day, week, month, quarter or year: UPS shipments, packages and pounds shipped, and ship orders completed with their lines, quantity and cartons. Packages shipped per month; the busiest shipping weeks; whether shipping volume is up on last year.",
+  "not_for": "The shipments or ship orders behind a figure: use `/v2/orders/shipping/ups` or `/v2/orders/shipping/ship-orders`. Which parts shipped: use `/v2/orders/shipping/parts`. Sales dollars: use `/v2/sales/totals`. On-time shipping: nothing records a promised date.",
+  "notes": "Two sources with different histories, side by side. UPS columns (`upsShipments`, `upsPackages`, `upsWeight` in pounds) go by the day WorldShip processed the shipment and start 2025-06-02, but the feed has nothing from 2026-03-24 to 2026-11-19 (`meta.upsGap`): a period inside that gap shows 0 because nothing was recorded, not because nothing shipped, so never compare across it. Ship order columns (`shipOrders`, `shipOrderLines`, `quantity`, `cartons`) go by the day the dock completed the ship order and start 2026-11-23 (`meta.shipOrdersRecordsFrom`); voided ship orders are left out. `quantity` adds each line in its part's own unit, studs and equipment pieces together. `cartons` is as typed on the ship order, and a mistyped line can inflate it (one ship order on 2026-12-11 carries 10,000). UPS is parcel only. A period with nothing in it has no row. `meta` sums each column over the range.",
+  "params": [
+   {
+    "description": "First day; default 1 January of `to`'s year.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "day, week (from Monday), month (default), quarter, year or total.",
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/orders/shipping/ups": {
+  "answers": "Every UPS shipment: the day, the service, how many packages, the weight, who it went to and which sales order it was for. What went out by UPS yesterday; every UPS shipment for an order or a customer; how much went Next Day Air last month.",
+  "not_for": "Tracking numbers: use `/orders/order` with the order number. What UPS charged: not stored here. Truck freight and pallets: UPS is parcel only; use `/v2/orders/shipping/events` with `source` pallet. Counts per period: use `/v2/orders/shipping/totals`.",
+  "notes": "One row per shipment not voided, oldest first, from 2025-06-02, with nothing from 2026-03-24 to 2026-11-19 (`meta.upsGap`: the feed was not running). `day` is the day WorldShip processed it. `packages` counts its packages not voided and `weight` is the shipment's pounds. `billedTo` is whose UPS account paid: Receiver, Shipper or Third Party. `shipTo` is UPS's ship-to name. `orderNumber`, `customerId` and `customerName` are the Sage order a package reference names; they are null on about 2 in 100 shipments, where the references name no order (samples, returns, a typo). About 13 shipments a working day.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today. Ignored with `orderNumber`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only shipments for this Sage sales order number.",
+    "in": "query",
+    "name": "orderNumber",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only shipments whose order belongs to this Sage customer id, exactly.",
+    "in": "query",
+    "name": "customerId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this UPS service, exactly as UPS names it, for example Ground or Next Day Air.",
+    "in": "query",
+    "name": "service",
     "required": false,
     "type": "string"
    }
