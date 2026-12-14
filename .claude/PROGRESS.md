@@ -5,6 +5,11 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-14: completed builds
+- `core_equipment_builds` takes `status=open|completed`. Completed is the latest 150, newest first
+  (`meta.capped`), the Completed Builds page's set; open is unchanged. `meta.status` / `meta.capped`
+  pinned by hand. Eval row `core-builds-completed` passed ($0.17).
+
 ## 2026-12-14: ticket reads excluded
 - Core added `GET /me/tickets` (your inbox or closed register) and `/me/tickets/{id}`. Both are
   scoped to the reader's resolver groups with no override, and the key is in no group, so they always

@@ -17,7 +17,9 @@
  "data[].stageLabel": "string",
  "data[].status": "string",
  "meta": "object",
+ "meta.capped": "boolean",
  "meta.page": "integer",
  "meta.perPage": "integer",
+ "meta.status": "string",
  "meta.total": "integer"
 }

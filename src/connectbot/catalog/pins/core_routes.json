@@ -4,7 +4,9 @@
   "permission": "Permissions::AUTHENTICATED"
  },
  "/equipment/builds": {
-  "allowed": [],
+  "allowed": [
+   "status"
+  ],
   "permission": "Permissions::AUTHENTICATED"
  },
  "/equipment/builds/{ref}": {

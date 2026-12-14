@@ -372,10 +372,11 @@ name = "core_equipment_builds"
 source = "core"
 path = "/equipment/builds"
 group = "Equipment"
-answers = "Open equipment build requests right now: customer, stage, due date, lines assigned of total."
-not_for = "One build's lines: use core_equipment_build. What builds still need: use core_equipment_build_needs."
-notes = "Live."
+answers = "Equipment build requests with customer, stage, due date and lines assigned of total: the open ones right now (default), or with status=completed the completed ones, newest completion first. 'what builds are open', 'what builds did we finish this week', 'when was EREQ-541 completed'."
+not_for = "One build's lines: use core_equipment_build. What builds still need: use core_equipment_build_needs. Build counts over time: use the v2 equipment tools."
+notes = "Live. status=completed is the latest 150 only (meta.capped); an older build is still readable one at a time with core_equipment_build."
 rows = "data"
+params.status = { type = "string", enum = ["open", "completed"], description = "open (default) or completed." }
 
 [[entry]]
 name = "core_equipment_build"
