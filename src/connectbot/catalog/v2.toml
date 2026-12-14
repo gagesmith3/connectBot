@@ -232,3 +232,372 @@ source = "v2"
 path = "/v2/heading/days"
 group = "Heading"
 rows = "data"
+
+[[entry]]
+name = "v2_livewire_demand"
+source = "v2"
+path = "/v2/livewire/demand"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_demand_history"
+source = "v2"
+path = "/v2/livewire/demand/history"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_demand_lines"
+source = "v2"
+path = "/v2/livewire/demand/lines"
+group = "Wire"
+sample_from = { tool = "v2_livewire_demand", field = "data[0].lineKey", param = "key" }
+
+[[entry]]
+name = "v2_livewire_demand_lots"
+source = "v2"
+path = "/v2/livewire/demand/lots"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_heading_backlog"
+source = "v2"
+path = "/v2/heading/backlog"
+group = "Heading"
+sample.at = "2026-12-10T07:00:00"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_usage"
+source = "v2"
+path = "/v2/livewire/usage"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_parts_daily"
+source = "v2"
+path = "/v2/equipment/parts/daily"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_stock_daily"
+source = "v2"
+path = "/v2/studhub/stock/daily"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_open_daily"
+source = "v2"
+path = "/v2/orders/open/daily"
+group = "Orders"
+not_for = "Open orders right now: use core_orders_open. What was on each order: use v2_orders_open_lines_daily. Dollars are not here."
+rows = "data"
+
+[[entry]]
+name = "v2_orders_open_lines_daily"
+source = "v2"
+path = "/v2/orders/open/lines/daily"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_spools_daily"
+source = "v2"
+path = "/v2/livewire/spools/daily"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_parts_moves"
+source = "v2"
+path = "/v2/equipment/parts/moves"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_parts_usage"
+source = "v2"
+path = "/v2/equipment/parts/usage"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_parts_orders"
+source = "v2"
+path = "/v2/equipment/parts/orders"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_parts_vendors"
+source = "v2"
+path = "/v2/equipment/parts/vendors"
+group = "Equipment"
+rows = "data"
+open = ["data[].linesQuoted"]
+
+[[entry]]
+name = "v2_equipment_parts_reorder"
+source = "v2"
+path = "/v2/equipment/parts/reorder"
+group = "Equipment"
+rows = "data"
+open = ["data[].quotedLeadDays"]
+
+[[entry]]
+name = "v2_studhub_lots"
+source = "v2"
+path = "/v2/studhub/lots"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_lots_totals"
+source = "v2"
+path = "/v2/studhub/lots/totals"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_steps"
+source = "v2"
+path = "/v2/studhub/steps"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_lot_steps"
+source = "v2"
+path = "/v2/studhub/lot-steps"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_cycle_time"
+source = "v2"
+path = "/v2/studhub/cycle-time"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_lot_events"
+source = "v2"
+path = "/v2/studhub/lot-events"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_packing"
+source = "v2"
+path = "/v2/studhub/packing"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_wpt"
+source = "v2"
+path = "/v2/studhub/wpt"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_secondary_plating_summary"
+source = "v2"
+path = "/v2/secondary/plating/summary"
+group = "Studhub"
+
+[[entry]]
+name = "v2_secondary_plating_totals"
+source = "v2"
+path = "/v2/secondary/plating/totals"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_secondary_plating_daily"
+source = "v2"
+path = "/v2/secondary/plating/daily"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_secondary_plating_trips"
+source = "v2"
+path = "/v2/secondary/plating/trips"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_secondary_plating_turnaround"
+source = "v2"
+path = "/v2/secondary/plating/turnaround"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_secondary_plating_events"
+source = "v2"
+path = "/v2/secondary/plating/events"
+group = "Studhub"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_open_ageing"
+source = "v2"
+path = "/v2/orders/open/ageing"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_events"
+source = "v2"
+path = "/v2/orders/shipping/events"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_lines"
+source = "v2"
+path = "/v2/orders/shipping/lines"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_parts"
+source = "v2"
+path = "/v2/orders/shipping/parts"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_ship_orders"
+source = "v2"
+path = "/v2/orders/shipping/ship-orders"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_summary"
+source = "v2"
+path = "/v2/orders/shipping/summary"
+group = "Orders"
+
+[[entry]]
+name = "v2_orders_shipping_totals"
+source = "v2"
+path = "/v2/orders/shipping/totals"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_orders_shipping_ups"
+source = "v2"
+path = "/v2/orders/shipping/ups"
+group = "Orders"
+rows = "data"
+
+[[entry]]
+name = "v2_platform_tickets"
+source = "v2"
+path = "/v2/platform/tickets"
+group = "Platform"
+rows = "data"
+
+[[entry]]
+name = "v2_platform_tickets_active_daily"
+source = "v2"
+path = "/v2/platform/tickets/active/daily"
+group = "Platform"
+rows = "data"
+
+[[entry]]
+name = "v2_platform_tickets_groups"
+source = "v2"
+path = "/v2/platform/tickets/groups"
+group = "Platform"
+rows = "data"
+
+[[entry]]
+name = "v2_platform_tickets_summary"
+source = "v2"
+path = "/v2/platform/tickets/summary"
+group = "Platform"
+
+[[entry]]
+name = "v2_platform_tickets_totals"
+source = "v2"
+path = "/v2/platform/tickets/totals"
+group = "Platform"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_repairs_repeats"
+source = "v2"
+path = "/v2/equipment/repairs/repeats"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_repairs_trips"
+source = "v2"
+path = "/v2/equipment/repairs/trips"
+group = "Equipment"
+rows = "data"
+
+[[entry]]
+name = "v2_equipment_repairs_turnaround"
+source = "v2"
+path = "/v2/equipment/repairs/turnaround"
+group = "Equipment"
+open = ["stages[].totalDays"]
+
+[[entry]]
+name = "v2_heading_outages"
+source = "v2"
+path = "/v2/heading/outages"
+group = "Heading"
+rows = "data"
+
+[[entry]]
+name = "v2_heading_outages_summary"
+source = "v2"
+path = "/v2/heading/outages/summary"
+group = "Heading"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_receipts"
+source = "v2"
+path = "/v2/livewire/receipts"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_livewire_receipts_spools"
+source = "v2"
+path = "/v2/livewire/receipts/spools"
+group = "Wire"
+rows = "data"
+
+[[entry]]
+name = "v2_studhub_esxd_daily"
+source = "v2"
+path = "/v2/studhub/esxd/daily"
+group = "Studhub"
+
+[[entry]]
+name = "v2_studhub_esxd_scores"
+source = "v2"
+path = "/v2/studhub/esxd/scores"
+group = "Studhub"
+
+[[entry]]
+name = "v2_studhub_esxd_accuracy"
+source = "v2"
+path = "/v2/studhub/esxd/accuracy"
+group = "Studhub"

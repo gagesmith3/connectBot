@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].cartons": "integer",
+ "data[].description": "string",
+ "data[].lastShippedOn": "string",
+ "data[].orders": "integer",
+ "data[].partId": "string",
+ "data[].quantity": "number",
+ "data[].rank": "integer",
+ "data[].shipOrders": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].averageMinutes": "number",
+ "data[].daysWithOutage": "integer",
+ "data[].header": "string",
+ "data[].lastStartedAt": "string",
+ "data[].longestMinutes": "integer",
+ "data[].minutes": "integer",
+ "data[].ongoing": "integer",
+ "data[].outages": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.minutes": "integer",
+ "meta.ongoing": "integer",
+ "meta.outages": "integer",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

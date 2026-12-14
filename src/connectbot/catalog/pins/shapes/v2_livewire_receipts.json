@@ -1,0 +1,19 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].group": "null",
+ "data[].periodStart": "string",
+ "data[].pounds": "integer",
+ "data[].spools": "integer",
+ "data[].spoolsWithoutWeight": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.groupBy": "string",
+ "meta.loadedAt": "string",
+ "meta.period": "string",
+ "meta.pounds": "integer",
+ "meta.recordsFrom": "string",
+ "meta.spools": "integer",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

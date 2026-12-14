@@ -1,0 +1,20 @@
+{
+ "asOf": "string",
+ "cartonsWeek": "integer",
+ "loadedAt": "string",
+ "oldestWaitingOn": "string",
+ "quantityToday": "number",
+ "quantityWeek": "number",
+ "shipOrdersRecordsFrom": "string",
+ "shipOrdersToday": "integer",
+ "shipOrdersWeek": "integer",
+ "upsPackagesToday": "integer",
+ "upsPackagesWeek": "integer",
+ "upsRecordsFrom": "string",
+ "upsShipmentsToday": "integer",
+ "upsShipmentsWeek": "integer",
+ "upsWeightToday": "number",
+ "upsWeightWeek": "number",
+ "waitingForSage": "integer",
+ "weekFrom": "string"
+}

@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].day": "string",
+ "data[].lotsOut": "integer",
+ "data[].lotsReceived": "integer",
+ "data[].lotsShipped": "integer",
+ "data[].poundsOut": "number",
+ "data[].poundsReceived": "number",
+ "data[].poundsShipped": "number",
+ "data[].receiveEntries": "integer",
+ "data[].shipEntries": "integer",
+ "data[].tripsEnded": "integer",
+ "data[].tripsStarted": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.poundsReceived": "number",
+ "meta.poundsShipped": "number",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

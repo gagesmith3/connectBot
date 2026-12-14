@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actor": "string",
+ "data[].adjId": "integer",
+ "data[].day": "string",
+ "data[].detail": "string",
+ "data[].eventAt": "string",
+ "data[].lot": "integer",
+ "data[].title": "string",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.lot": "null",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.type": "null"
+}

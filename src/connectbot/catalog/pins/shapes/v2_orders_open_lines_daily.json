@@ -1,0 +1,22 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].capturedAt": "string",
+ "data[].description": "string",
+ "data[].isFinal": "boolean",
+ "data[].itemId": "string",
+ "data[].lineGuid": "string",
+ "data[].lineNumber": "integer",
+ "data[].orderId": "integer",
+ "data[].orderNumber": "string",
+ "data[].qtyOrdered": "number",
+ "data[].qtyOutstanding": "number",
+ "data[].qtyShipped": "number",
+ "data[].snapshotDate": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.itemId": "null",
+ "meta.orderNumber": "null",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

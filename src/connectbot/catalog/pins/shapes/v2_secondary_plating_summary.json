@@ -1,0 +1,22 @@
+{
+ "asOf": "string",
+ "averageDays": "number",
+ "flowFrom": "string",
+ "loadedAt": "string",
+ "lotsOut": "integer",
+ "maxDays": "integer",
+ "medianDays": "number",
+ "minDays": "integer",
+ "oldestDaysSoFar": "integer",
+ "oldestLot": "integer",
+ "oldestShippedOn": "string",
+ "p90Days": "integer",
+ "poundsOut": "number",
+ "poundsReceived": "number",
+ "poundsShipped": "number",
+ "recordsFrom": "string",
+ "tripsBack": "integer",
+ "tripsEnded": "integer",
+ "tripsStarted": "integer",
+ "turnaroundFrom": "string"
+}

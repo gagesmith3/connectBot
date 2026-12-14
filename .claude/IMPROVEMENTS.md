@@ -54,13 +54,13 @@ a script, from fetched figures", with the script logged. Analysis questions need
 time and spend limits, set after measuring, and eval rows that check the steps taken.
 
 ## 3a. Smaller items
-- **Prompt size:** 23,500 to 26,700 tokens, so a cold question costs about 8 cents of the
-  15-cent limit before it fetches anything. Tool search (`defer_loading`) or a 1-hour cache
-  TTL would cut this; measure first.
+- **Prompt size:** 53,400 to 56,600 tokens since every history route was catalogued
+  (2026-12-14), so a cold question costs about 13 cents before it fetches anything; the
+  limit was raised to 30 cents in `.env` to fit. Tool search (`defer_loading`) or a 1-hour
+  cache TTL would cut this; measure first.
 - **Open-order dollars:** "how much money is attached to open orders" has no endpoint; the
   bot reports the gap. Needs a total upstream.
-- **Wire-demand routes** (`/livewire/demand/line`, four `/v2/livewire/demand*`) are excluded,
-  not catalogued.
+- **Core wire-demand line** (`/livewire/demand/line`) is excluded, not catalogued.
 - **Batches + 1-hour cache** for the scheduled morning rundown once it exists: 50% off, and
   batches reject `fallbacks`.
 - **Empty model reply:** seen once in 3 runs of "how many equipment have we sold this week?"

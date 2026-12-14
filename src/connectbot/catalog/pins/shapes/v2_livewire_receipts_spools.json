@@ -1,0 +1,20 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].heat": "string",
+ "data[].material": "string",
+ "data[].materialCode": "string",
+ "data[].owner": "string",
+ "data[].receivedLbs": "integer",
+ "data[].receivedOn": "string",
+ "data[].spoolId": "integer",
+ "data[].vendor": "string",
+ "data[].wireDia": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.pounds": "integer",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

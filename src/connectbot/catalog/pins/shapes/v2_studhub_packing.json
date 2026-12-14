@@ -1,0 +1,22 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actor": "string",
+ "data[].day": "string",
+ "data[].lot": "integer",
+ "data[].note": "null|string",
+ "data[].packId": "integer",
+ "data[].packedAt": "string",
+ "data[].partId": "string",
+ "data[].unitsPacked": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.lot": "null",
+ "meta.lots": "integer",
+ "meta.partId": "null",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.unitsPacked": "integer"
+}

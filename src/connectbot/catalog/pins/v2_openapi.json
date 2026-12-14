@@ -1553,6 +1553,7 @@
  "/v2/platform/compute/jobs": {
   "answers": "Each v2 compute job's latest run, with how many times it ran and failed in the last 24 hours, newest first. Answers 'is compute healthy' and 'which job is failing'.",
   "not_for": "Every run of one job: use `/v2/platform/compute/runs`. When a job is due next: use `/v2/platform/compute/schedule`.",
+  "notes": "Lists only jobs compute currently runs. A retired job's past runs are still in `/v2/platform/compute/runs`.",
   "params": []
  },
  "/v2/platform/compute/runs": {
@@ -2385,6 +2386,111 @@
     "description": "Only this customer, exactly as STUDHUB spells it.",
     "in": "query",
     "name": "customer",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/esxd/accuracy": {
+  "answers": "How accurate ESxD is: the share of estimates that landed inside their range, how many were early or late, and the median and worst error in work days. Split by how far out the estimate was made, the step the lot was at, or what the heading figure rested on.",
+  "not_for": "One lot's estimates and outcome: use `/v2/studhub/esxd/scores`. Wire run-out accuracy: use `/v2/livewire/demand/history`.",
+  "notes": "Summed on read from `/v2/studhub/esxd/scores`, so it counts estimates (one per lot per evening), not lots; `lotsScored` is the lots behind them. Positive error is later than estimated. `meta.estimatesStored` against `meta.estimatesScored` says how much is still open: until most lots stored in the range have reached packing, the figures lean toward lots that were close to done and read better than the truth for far-out estimates. A group with nothing scored is left out. History starts 2026-12-11.",
+  "params": [
+   {
+    "description": "First evening of the range (the evening the estimate was made); default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last evening of the range (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "none (default), horizon (work days out when estimated: 0-5, 6-10, 11-20, 21+), step (the step the lot was at that evening: queued when none had started, heading, threading, plating, trimming, rollSort, cleaning) or basis (HEADER, FLEET, or NONE when heading was already done).",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/esxd/daily": {
+  "answers": "What a stud lot's ESxD (estimated date it reaches packing) was on a past evening, and how one lot's estimate moved from evening to evening. Every open lot's estimate, range and per-step work days as they stood that evening.",
+  "not_for": "A lot's estimate right now: use `/api/v1/studhub/lots/{lot}/lead-time`. How accurate the estimates have been: use `/v2/studhub/esxd/accuracy`.",
+  "notes": "Stored each weekday evening at 19:52, after the shift; history starts 2026-12-11 and weekends have no rows. `ready` is the estimated date with `earliestReady`..`latestReady` the range shown on the lot page. The dates and step figures are null unless `estimateStatus` is ESTIMATED (READY: already at packing). Step figures are work days still owed; a step that is null is done or not on the lot's route. `headingBasis` FLEET means the header had no rate of its own. About 115 lots an evening.",
+  "params": [
+   {
+    "description": "One evening.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First evening of a range (at most 31 days without a lot).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last evening of a range.",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only ESTIMATED, READY or UNAVAILABLE.",
+    "in": "query",
+    "name": "estimateStatus",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/esxd/scores": {
+  "answers": "Was the ESxD right for a lot: each evening's stored estimate against the day the lot really reached packing. Which lots came in late or early against their estimate, and by how many work days.",
+  "not_for": "A summary across lots: use `/v2/studhub/esxd/accuracy`. The estimates themselves, or lots still open: use `/v2/studhub/esxd/daily`.",
+  "notes": "A row exists only once the lot has reached packing, one per evening it was estimated, so a lot open ten evenings has ten rows. `from`/`to` are the evening the estimate was made, by default the 92 days to today. `errorWorkDays` is work days (Mon-Fri) from `ready` to `reachedPackingOn`: positive is later than estimated. `verdict` is against the range: EARLY before `earliestReady`, LATE after `latestReady`, else INSIDE. `headingErrorWorkDays` is the same for the heading part alone. Estimates are stored from 2026-12-11, so the first scores are lots that were nearly done.",
+  "params": [
+   {
+    "description": "First evening of the range (the evening the estimate was made).",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last evening of the range (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only EARLY, INSIDE or LATE.",
+    "in": "query",
+    "name": "verdict",
     "required": false,
     "type": "string"
    }

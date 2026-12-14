@@ -153,255 +153,70 @@ reason = "New Stud wizard helper (length rule + material suggestion for typed in
 
 [[excluded]]
 source = "v2"
-path = "/v2/livewire/demand"
-reason = "wire demand history; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/demand/history"
-reason = "wire demand history; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/demand/lines"
-reason = "wire demand history; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/demand/lots"
-reason = "wire demand history; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/heading/backlog"
-reason = "backlog at a point in time, built for the Planning page; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/usage"
-reason = "wire used by vendor, material and diameter; not yet catalogued"
-
-[[excluded]]
-source = "v2"
 path = "/v2/platform/compute/jobs"
 reason = "per-job health, built for the Task Manager; v2_platform_compute_runs answers the bot's questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/daily"
-reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+source = "core"
+path = "/equipment/tv"
+reason = "shop TV feed; the equipment tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/studhub/stock/daily"
-reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+source = "core"
+path = "/heading/plan-tv"
+reason = "shop TV feed; core_heading_planning answers the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/orders/open/daily"
-reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+source = "core"
+path = "/livewire/tv"
+reason = "shop TV feed; the wire tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/orders/open/lines/daily"
-reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+source = "core"
+path = "/secondary/plating-tv"
+reason = "shop TV feed; the plating tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/livewire/spools/daily"
-reason = "daily stock snapshot, history from 2026-12-11; not yet catalogued"
+source = "core"
+path = "/studhub/tv"
+reason = "shop TV feed; the lot tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/moves"
-reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/studhub/coldheaded/suggestions"
+reason = "form helper for the cold-headed page; not data on file"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/usage"
-reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/studhub/lead-times"
+reason = "every open lot's ESxD in one read, built for compute; core_studhub_lot_lead_time answers one lot"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/orders"
-reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/studhub/lot-milestones"
+reason = "when lots reached each step, built for compute's ESxD scoring"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/vendors"
-reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/equipment/stock-tv"
+reason = "shop TV feed; the equipment tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/equipment/parts/reorder"
-reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/equipment/orders-tv"
+reason = "shop TV feed; the equipment tools answer the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/studhub/lots"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/equipment/parts-tv"
+reason = "shop TV feed; v2_equipment_parts_reorder answers what is short"
 
 [[excluded]]
-source = "v2"
-path = "/v2/studhub/lots/totals"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+source = "core"
+path = "/equipment/repairs-tv"
+reason = "shop TV feed; core_equipment_repairs answers the same questions"
 
 [[excluded]]
-source = "v2"
-path = "/v2/studhub/steps"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/studhub/lot-steps"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/studhub/cycle-time"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/studhub/lot-events"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/studhub/packing"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/studhub/wpt"
-reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/summary"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/totals"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/daily"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/trips"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/turnaround"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/secondary/plating/events"
-reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/open/ageing"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/events"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/lines"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/parts"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/ship-orders"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/summary"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/totals"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/orders/shipping/ups"
-reason = "Shipping history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/platform/tickets"
-reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/platform/tickets/active/daily"
-reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/platform/tickets/groups"
-reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/platform/tickets/summary"
-reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/platform/tickets/totals"
-reason = "Ticket history dataset, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/equipment/repairs/repeats"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/equipment/repairs/trips"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/equipment/repairs/turnaround"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/heading/outages"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/heading/outages/summary"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/receipts"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
-
-[[excluded]]
-source = "v2"
-path = "/v2/livewire/receipts/spools"
-reason = "Repair turnaround, header outage and wire receipt datasets, live 2026-12-14; not yet catalogued"
+source = "core"
+path = "/equipment/parts/stock"
+reason = "every part's stock in one read, built for compute's daily snapshot; v2_equipment_parts_daily and v2_equipment_parts_reorder answer from it"

@@ -5,7 +5,17 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
-## 2026-12-09: the placeholder says what the bot is doing
+## 2026-12-14: every history route catalogued
+- 53 `/v2` routes moved from `excluded.toml` (or from no list) into `v2.toml`: daily stock snapshots, equipment
+  parts, STUDHUB lot history and ESxD accuracy, plating, shipping, tickets, repair turnaround, header outages,
+  wire receipts, wire demand and usage, the backlog reading. Text comes from FastAPI's descriptions through the
+  pin. No response carries money; three count fields that match the money pattern are `open`.
+- 13 Core routes the pin had not seen are excluded with reasons (shop-TV feeds, compute feeds, a form helper).
+- The prompt went from 24,600 to 53,400 tokens (open asker), so a cold read is 13 cents. `QUESTION_MAX_DOLLARS`
+  is 0.30 in `.env` (user, 2026-12-14); at 0.15 a cold question hit the limit before fetching.
+- Group help text and `map.md` name the new areas. Ten eval rows (`hist-*`); seven ran and passed under the
+  25-cent eval cap, `hist-lots-completed`, `hist-parts-reorder` and `hist-orders-ageing` have not been run.
+
 - The three cycling dots are gone. The placeholder starts as "Thinking…", becomes "Checking equipment…"
   (the catalogue group of each tool being called) and then "Writing the answer…", and is rewritten into the
   answer as before. `Agent.answer` takes an optional `on_step` hook; `handlers.step_text` words it, with

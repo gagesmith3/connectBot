@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].averageDays": "number",
+ "data[].lotsFinished": "integer",
+ "data[].lotsTimed": "integer",
+ "data[].maxDays": "integer",
+ "data[].medianDays": "number",
+ "data[].minDays": "integer",
+ "data[].p90Days": "integer",
+ "data[].pausedNow": "integer",
+ "data[].position": "integer",
+ "data[].processingNow": "integer",
+ "data[].step": "string",
+ "data[].waitingNow": "integer",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.recordsFrom": "string",
+ "meta.stepRecordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

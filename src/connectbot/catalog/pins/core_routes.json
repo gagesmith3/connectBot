@@ -27,19 +27,35 @@
   "allowed": null,
   "permission": "manage_equipment"
  },
+ "/equipment/orders-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
+ },
  "/equipment/parts": {
   "allowed": [
    "q"
   ],
   "permission": "equipment_repair_edit"
  },
- "/equipment/repairs": {
+ "/equipment/parts-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
+ },
+ "/equipment/parts/stock": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
  "/equipment/rentals": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
+ },
+ "/equipment/repairs": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/equipment/repairs-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
  },
  "/equipment/repairs/{ref}/pictures": {
   "allowed": [],
@@ -61,6 +77,14 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/equipment/stock-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
+ },
+ "/equipment/tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
+ },
  "/heading/headers": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
@@ -72,6 +96,10 @@
  "/heading/ondeck": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
+ },
+ "/heading/plan-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
  },
  "/heading/planning": {
   "allowed": [
@@ -174,6 +202,10 @@
  "/livewire/spools/{id}/adjustments": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
+ },
+ "/livewire/tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
  },
  "/livewire/usage": {
   "allowed": [],
@@ -341,6 +373,10 @@
   ],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/secondary/plating-tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
+ },
  "/studhub/coldheaded/items": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
@@ -348,6 +384,12 @@
  "/studhub/coldheaded/matches": {
   "allowed": [
    "partId"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/studhub/coldheaded/suggestions": {
+  "allowed": [
+   "q"
   ],
   "permission": "Permissions::AUTHENTICATED"
  },
@@ -365,12 +407,22 @@
   ],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/studhub/lead-times": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/studhub/lot-backlog": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
  "/studhub/lot-dwells": {
   "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/studhub/lot-milestones": {
+  "allowed": [
+   "since"
+  ],
   "permission": "Permissions::AUTHENTICATED"
  },
  "/studhub/lots": {
@@ -432,5 +484,9 @@
  "/studhub/trim-backlog": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
+ },
+ "/studhub/tv": {
+  "allowed": [],
+  "permission": "Permissions::PUBLIC_ACCESS"
  }
 }

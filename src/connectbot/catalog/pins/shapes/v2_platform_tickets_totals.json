@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].cancelled": "integer",
+ "data[].group": "null",
+ "data[].net": "integer",
+ "data[].opened": "integer",
+ "data[].periodStart": "string",
+ "data[].resolved": "integer",
+ "meta": "object",
+ "meta.cancelled": "integer",
+ "meta.from": "string",
+ "meta.groupBy": "string",
+ "meta.loadedAt": "string",
+ "meta.opened": "integer",
+ "meta.period": "string",
+ "meta.recordsFrom": "string",
+ "meta.resolved": "integer",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

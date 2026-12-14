@@ -1,0 +1,14 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].dimension": "string",
+ "data[].label": "string",
+ "data[].usedLbs180d": "number",
+ "data[].usedLbs30d": "number",
+ "data[].usedLbs365d": "number",
+ "data[].usedLbs90d": "number",
+ "meta": "object",
+ "meta.capturedAt": "string",
+ "meta.snapshotDate": "string",
+ "meta.total": "integer"
+}

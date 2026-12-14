@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].actor": "string",
+ "data[].customer": "string",
+ "data[].day": "string",
+ "data[].eventAt": "string",
+ "data[].logId": "integer",
+ "data[].lot": "integer",
+ "data[].note": "null|string",
+ "data[].partId": "string",
+ "data[].pounds": "number",
+ "data[].type": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.lot": "null",
+ "meta.pounds": "number",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer",
+ "meta.type": "null"
+}

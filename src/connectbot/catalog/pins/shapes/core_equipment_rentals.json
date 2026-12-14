@@ -13,7 +13,7 @@
  "packages[].dueDate": "string",
  "packages[].id": "integer",
  "packages[].name": "string",
- "packages[].notes": "string",
+ "packages[].notes": "null",
  "packages[].shippedDate": "string",
  "units": "array",
  "units[]": "object",

@@ -10,7 +10,7 @@
  "data[].activeLot.customer": "string",
  "data[].activeLot.header": "string",
  "data[].activeLot.headerTicket": "integer",
- "data[].activeLot.heat": "null|string",
+ "data[].activeLot.heat": "string",
  "data[].activeLot.lot": "integer",
  "data[].activeLot.neededAt": "null|string",
  "data[].activeLot.notes": "string",

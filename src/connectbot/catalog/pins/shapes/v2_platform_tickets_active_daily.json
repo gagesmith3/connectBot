@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].ageDays": "integer",
+ "data[].capturedAt": "string",
+ "data[].createdBy": "string",
+ "data[].createdOn": "string",
+ "data[].isFinal": "boolean",
+ "data[].snapshotDate": "string",
+ "data[].ticketGroup": "string",
+ "data[].ticketId": "integer",
+ "data[].ticketType": "string",
+ "data[].title": "string",
+ "meta": "object",
+ "meta.days": "integer",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

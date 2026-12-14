@@ -1,0 +1,23 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].firstOrderDate": "string",
+ "data[].lastOrderDate": "string",
+ "data[].lines": "integer",
+ "data[].linesQuoted": "integer",
+ "data[].linesReceived": "integer",
+ "data[].maxLeadDays": "integer|null",
+ "data[].medianLeadDays": "null|number",
+ "data[].minLeadDays": "integer|null",
+ "data[].onTime": "integer",
+ "data[].openLines": "integer",
+ "data[].openOrders": "integer",
+ "data[].orders": "integer",
+ "data[].qtyOutstanding": "integer",
+ "data[].vendor": "string",
+ "meta": "object",
+ "meta.linesReceived": "integer",
+ "meta.loadedAt": "string",
+ "meta.total": "integer",
+ "meta.usageRecordsFrom": "string"
+}

@@ -9,7 +9,7 @@
  "data[].lineNo": "integer",
  "data[].name": "string",
  "data[].ref": "string",
- "data[].serial": "null",
+ "data[].serial": "null|string",
  "data[].snapshotDate": "string",
  "data[].spec": "string",
  "data[].type": "string",

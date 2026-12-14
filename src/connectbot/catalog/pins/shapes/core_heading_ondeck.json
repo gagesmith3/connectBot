@@ -146,7 +146,7 @@
  "unassigned[].lots[].part.boxQuantity": "integer",
  "unassigned[].lots[].part.customerPartIds": "object",
  "unassigned[].lots[].part.customerPartIds.bbi": "null",
- "unassigned[].lots[].part.customerPartIds.cox": "string",
+ "unassigned[].lots[].part.customerPartIds.cox": "null|string",
  "unassigned[].lots[].part.customerPartIds.elray": "integer",
  "unassigned[].lots[].part.customerPartIds.swp": "null",
  "unassigned[].lots[].part.description": "string",

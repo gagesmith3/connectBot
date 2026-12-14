@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].alertId": "integer",
+ "data[].alertedAt": "string",
+ "data[].day": "string",
+ "data[].endedAt": "null|string",
+ "data[].header": "string",
+ "data[].minutes": "integer|null",
+ "data[].ongoing": "boolean",
+ "data[].reminders": "integer",
+ "data[].startedAt": "string",
+ "meta": "object",
+ "meta.from": "string",
+ "meta.loadedAt": "string",
+ "meta.minutes": "integer",
+ "meta.ongoing": "integer",
+ "meta.recordsFrom": "string",
+ "meta.to": "string",
+ "meta.total": "integer"
+}

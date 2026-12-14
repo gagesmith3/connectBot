@@ -46,6 +46,19 @@ QUOTE_COSTS = (
 )
 
 EXCLUDED = {
+    "/equipment/stock-tv",
+    "/equipment/orders-tv",
+    "/equipment/parts-tv",
+    "/equipment/repairs-tv",
+    "/equipment/parts/stock",
+    "/equipment/tv",
+    "/heading/plan-tv",
+    "/livewire/tv",
+    "/secondary/plating-tv",
+    "/studhub/tv",
+    "/studhub/coldheaded/suggestions",
+    "/studhub/lead-times",
+    "/studhub/lot-milestones",
     "/ready",
     "/me/drawer",
     "/me/tickets/count",
@@ -76,57 +89,7 @@ EXCLUDED = {
     "/livewire/demand/line",
     "/studhub/parts/attachments",
     "/studhub/parts/derive",
-    "/v2/livewire/demand",
-    "/v2/livewire/demand/history",
-    "/v2/livewire/demand/lines",
-    "/v2/livewire/demand/lots",
-    "/v2/heading/backlog",
-    "/v2/livewire/usage",
     "/v2/platform/compute/jobs",
-    "/v2/equipment/parts/daily",
-    "/v2/equipment/parts/moves",
-    "/v2/equipment/parts/orders",
-    "/v2/equipment/parts/reorder",
-    "/v2/equipment/parts/usage",
-    "/v2/equipment/parts/vendors",
-    "/v2/orders/open/ageing",
-    "/v2/orders/shipping/events",
-    "/v2/orders/shipping/lines",
-    "/v2/orders/shipping/parts",
-    "/v2/orders/shipping/ship-orders",
-    "/v2/orders/shipping/summary",
-    "/v2/orders/shipping/totals",
-    "/v2/orders/shipping/ups",
-    "/v2/platform/tickets",
-    "/v2/platform/tickets/active/daily",
-    "/v2/platform/tickets/groups",
-    "/v2/platform/tickets/summary",
-    "/v2/platform/tickets/totals",
-    "/v2/equipment/repairs/repeats",
-    "/v2/equipment/repairs/trips",
-    "/v2/equipment/repairs/turnaround",
-    "/v2/heading/outages",
-    "/v2/heading/outages/summary",
-    "/v2/livewire/receipts",
-    "/v2/livewire/receipts/spools",
-    "/v2/secondary/plating/daily",
-    "/v2/secondary/plating/events",
-    "/v2/secondary/plating/summary",
-    "/v2/secondary/plating/totals",
-    "/v2/secondary/plating/trips",
-    "/v2/secondary/plating/turnaround",
-    "/v2/studhub/cycle-time",
-    "/v2/studhub/lot-events",
-    "/v2/studhub/lot-steps",
-    "/v2/studhub/lots",
-    "/v2/studhub/lots/totals",
-    "/v2/studhub/packing",
-    "/v2/studhub/steps",
-    "/v2/studhub/wpt",
-    "/v2/studhub/stock/daily",
-    "/v2/orders/open/daily",
-    "/v2/orders/open/lines/daily",
-    "/v2/livewire/spools/daily",
 }
 
 
@@ -139,8 +102,14 @@ def catalog() -> tuple[dict[str, Entry], list]:
 
 def test_heading_entries_carry_the_provisional_note(catalog: tuple) -> None:
     entries, _ = catalog
-    heading = [e for name, e in entries.items() if name.startswith("v2_heading_")]
-    assert len(heading) == 5
+    names = (
+        "v2_heading_summary",
+        "v2_heading_totals",
+        "v2_heading_headers",
+        "v2_heading_headers_daily",
+        "v2_heading_days",
+    )
+    heading = [entries[name] for name in names]
     for e in heading:
         assert "so far" in e.notes and "not recorded" in e.notes and "2025-01-21" in e.notes, e.name
 
@@ -173,7 +142,10 @@ def test_equipment_name_filters_list_the_stored_codes(catalog: tuple) -> None:
 def test_equipment_entries_carry_start_date(catalog: tuple) -> None:
     entries, _ = catalog
     for name, e in entries.items():
-        if name.startswith("v2_equipment_"):
+        # parts and repair turnaround have their own record starts
+        if name.startswith("v2_equipment_") and not name.startswith(
+            ("v2_equipment_parts_", "v2_equipment_repairs_t", "v2_equipment_repairs_r")
+        ):
             assert "Equipment activity starts 2025-01-24" in e.notes, name
 
 

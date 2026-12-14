@@ -1,8 +1,9 @@
 {
  "data": "array",
  "data[]": "object",
- "data[].headId": "integer",
- "data[].headName": "string",
+ "data[].certId": "integer",
+ "data[].headId": "integer|null",
+ "data[].headName": "null|string",
  "data[].heat": "string",
  "data[].material": "string",
  "data[].materialCode": "string",

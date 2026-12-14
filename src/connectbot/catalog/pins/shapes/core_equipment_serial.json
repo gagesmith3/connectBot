@@ -1,5 +1,5 @@
 {
- "assignedBuild": "object",
+ "assignedBuild": "null",
  "assignedBuild.customer": "string",
  "assignedBuild.ref": "string",
  "builtBy": "string",

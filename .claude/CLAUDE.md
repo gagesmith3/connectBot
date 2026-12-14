@@ -51,9 +51,9 @@ without Claude. Everything else goes to `Agent.answer(question, audience, histor
    empty or failed calls, known gaps). The tool list is every catalogue entry offered
    to this audience as a real tool with parameter descriptions, plus `set_sign` (when
    a sign is configured), `submit_answer` and `report_gap`. Tools, rules and map are
-   cached together: about 23,500 tokens for an open asker and 26,700 for a sales
+   cached together: about 53,400 tokens for an open asker and 56,600 for a sales
    asker (`tools/prompt_size.py` counts them for free). No tool is `strict`: the API
-   allows 20 strict tools per request and the bot offers 70 to 80, so
+   allows 20 strict tools per request and the bot offers 125 to 135, so
    `Agent._validate` is the guard.
 2. **Each round.** The model's endpoint calls are checked (offered to this audience,
    known parameters, catalogue types, sales-only values), then run in parallel
@@ -76,7 +76,8 @@ without Claude. Everything else goes to `Agent.answer(question, audience, histor
 The bot does no arithmetic: figures are shown side by side, never added or averaged.
 
 Limits, all in code: 5 rounds, 10 endpoint calls, one grounding bounce, 30 s and 15 cents
-per question. Past two-thirds of the time or spend, endpoint calls are refused. The
+per question (**`.env` sets `QUESTION_MAX_DOLLARS=0.30`**: the cold prompt alone is 13 cents, so
+at the code default the first question after a quiet spell fails on the limit). Past two-thirds of the time or spend, endpoint calls are refused. The
 message carrying the second-to-last round's results says the next round is the last;
 a fetch asked for in the last round is refused without a request. A workspace or tier
 spend limit from the API becomes the fixed reply `BUDGET`. `questions.jsonl` records
@@ -85,8 +86,8 @@ response data). Follow-ups work from `history.py`: the last 6 exchanges per chan
 thread and user, kept in memory and replayed as text.
 
 Measured 2026-12-03 at effort `low`: a typical question is 2 rounds, 1 call, 3 to 5 s
-and 1.3 to 2.5 cents with a warm cache; the first question after a quiet spell pays
-about 8 cents for the cold prompt.
+and 1.3 to 2.5 cents with a warm cache. Measured 2026-12-14 with 125 tools: 1.7 to 2.9
+cents warm; the first question after a quiet spell pays about 13 cents for the cold prompt.
 
 **This setup is the one that works (user, 2026-12-09):** one Sonnet loop at effort `low`,
 the map plus real tools, the limits above. After a week of daily use the user called it

@@ -25,11 +25,11 @@ hidden_name_pattern = '(?i)(cost|margin|markup|labou?r|overhead|indirect|wage|pa
 # Capability groups, in the order help text lists them. Every entry names one.
 # (Keep this table last: TOML puts every key after a [table] header inside it.)
 [groups]
-Heading = "plan vs actual today (live, per header), any day back to 2025-01-21, weeks/months/years vs plan and vs last year, best and worst headers"
-Studhub = "lots and their steps, the heading and trim backlogs, stud inventory, sellable parts, cold-headed items"
-Wire = "spools and where they are, heats and certs, wire usage over 30-365 days, 4-week wire demand and shortages"
-Equipment = "machines and guns in stock, open builds and what they still need, repairs, serial numbers, and built/shipped/repaired history since 2025-01-24"
-Orders = "open Sage orders by customer, one order's lines, pallets and shipments"
+Heading = "plan vs actual today (live, per header), any day back to 2025-01-21, weeks/months/years vs plan and vs last year, best and worst headers, past header outages"
+Studhub = "lots and their steps, the heading and trim backlogs, stud inventory, sellable parts, cold-headed items, lot and plating history (counts per period, time per step, turnaround)"
+Wire = "spools and where they are, heats and certs, wire usage over 30-365 days, 4-week wire demand and shortages, wire received by vendor and material"
+Equipment = "machines and guns in stock, open builds and what they still need, repairs, serial numbers, and built/shipped/repaired history since 2025-01-24, parts to reorder and parts used, repair turnaround"
+Orders = "open Sage orders by customer, one order's lines, pallets and shipments, what shipped per period, open orders by age"
 Sales = "units sold by model and item for everyone; sales dollars, quotes and sell prices only in a DM for people on the sales list"
 Search = "find a lot, spool, heat, serial, order, customer or part by name or number"
-Platform = "whether the data services are up and when each compute job last ran"
+Platform = "whether the data services are up and when each compute job last ran, tickets raised and closed by group"

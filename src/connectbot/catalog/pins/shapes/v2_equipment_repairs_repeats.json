@@ -1,0 +1,19 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].customers": "array",
+ "data[].customers[]": "string",
+ "data[].firstReceivedOn": "string",
+ "data[].kind": "string",
+ "data[].lastReceivedOn": "string",
+ "data[].openNow": "integer",
+ "data[].refs": "array",
+ "data[].refs[]": "string",
+ "data[].repairs": "integer",
+ "data[].serial": "string",
+ "data[].shortestGapDays": "integer",
+ "meta": "object",
+ "meta.loadedAt": "string",
+ "meta.recordsFrom": "string",
+ "meta.total": "integer"
+}

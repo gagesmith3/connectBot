@@ -13,7 +13,7 @@
  "lastSavedAt": "string",
  "lines": "array",
  "lines[]": "object",
- "lines[].bin": "null|string",
+ "lines[].bin": "null",
  "lines[].canShip": "string",
  "lines[].description": "string",
  "lines[].itemId": "string",
@@ -40,7 +40,7 @@
  "shipTo[]": "string",
  "shipVia": "string",
  "shippedPct": "number",
- "shippingNote": "string",
+ "shippingNote": "null",
  "specialInstructions": "null",
  "status": "string",
  "terms": "string"
