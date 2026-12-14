@@ -1,0 +1,14 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].category": "string",
+ "data[].partCount": "integer",
+ "data[].productName": "string",
+ "data[].sage": "string",
+ "data[].spec": "string",
+ "data[].subCount": "integer",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

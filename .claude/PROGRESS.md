@@ -5,6 +5,14 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-14: sub-assemblies and machine BOMs
+- Four new Core reads, all `@authenticated` and with no money: `core_equipment_subassemblies` (the
+  register), `core_equipment_subassembly` (one sub: parts, children, the machines that list it),
+  `core_equipment_product_boms` (every catalogue config with its BOM line counts) and
+  `core_equipment_product_bom` (one config's tree, by `category`/`productName`/`spec` query, sampled on
+  MACHINE/MODULAR/STD). No live sub has child sub-assemblies, so the `children[]` fields (and the
+  sub's `machines[]`) are hand-written in the pins. Eval row `core-product-bom` passed ($0.18).
+
 ## 2026-12-14: the live plating board
 - `core_secondary_plating` (`GET /secondary/plating`: lots at the plater, pounds out, lots ready to send) and
   `core_secondary_plating_shipments` (logged, not yet on a PO), both new Core reads with no money. The

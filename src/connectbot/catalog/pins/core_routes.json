@@ -55,6 +55,18 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/equipment/product-boms": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/equipment/product-boms/config": {
+  "allowed": [
+   "category",
+   "productName",
+   "spec"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/equipment/rentals": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
@@ -94,6 +106,14 @@
  "/equipment/stock-tv": {
   "allowed": [],
   "permission": "Permissions::PUBLIC_ACCESS"
+ },
+ "/equipment/subassemblies": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/equipment/subassemblies/{id}": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
  },
  "/equipment/tv": {
   "allowed": [],

@@ -432,6 +432,50 @@ params.id = "The order id (orderId), not the PO number."
 hidden = ["items[].unitCost"]
 
 [[entry]]
+name = "core_equipment_subassemblies"
+source = "core"
+path = "/equipment/subassemblies"
+group = "Equipment"
+answers = "Every equipment sub-assembly in the register: number, name, category, on hand, and how many parts, child sub-assemblies and machine BOMs it has. 'what sub-assemblies do we have', 'how many A3 gun assemblies on hand'."
+not_for = "One sub-assembly's parts and which machines use it: use core_equipment_subassembly. A machine's whole BOM: use core_equipment_product_bom."
+notes = "Live; active subs only."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_subassembly"
+source = "core"
+path = "/equipment/subassemblies/{id}"
+group = "Equipment"
+answers = "One sub-assembly in full: its parts with quantities, its child sub-assemblies, and every machine config whose BOM lists it (machines). 'what goes into 1-EQ500009A3', 'which machines use this sub-assembly'."
+not_for = "The whole register: use core_equipment_subassemblies."
+notes = "Live. id is the numeric subassyId from the register, not the sub-assembly number."
+sample_from = { tool = "core_equipment_subassemblies", field = "data[0].subassyId", param = "id" }
+params.id = "The numeric subassyId."
+
+[[entry]]
+name = "core_equipment_product_boms"
+source = "core"
+path = "/equipment/product-boms"
+group = "Equipment"
+answers = "Every machine config in the equipment catalogue (category, productName, spec, Sage number) with how many sub-assembly and part lines its BOM has. 'which machines have a BOM', 'what configs are there for MODULAR'."
+not_for = "One config's BOM tree: use core_equipment_product_bom."
+notes = "Live. subCount and partCount both 0 means no BOM entered yet."
+rows = "data"
+
+[[entry]]
+name = "core_equipment_product_bom"
+source = "core"
+path = "/equipment/product-boms/config"
+group = "Equipment"
+answers = "One machine config's whole bill of materials: its sub-assemblies (each with its parts and child sub-assemblies) and the parts fitted straight onto the machine (directParts). 'what's on the BOM for a MODULAR STD', 'what parts go into an M1 gun'."
+not_for = "Which configs exist: use core_equipment_product_boms. Parts short for open builds: use core_equipment_build_needs."
+notes = "Live. Take category, productName and spec from core_equipment_product_boms; case does not matter. An unknown config is a 404."
+sample = { category = "MACHINE", productName = "MODULAR", spec = "STD" }
+params.category = { type = "string", required = true, description = "Equipment type: MACHINE, GUN, WELD HEAD or FEEDER BOWL." }
+params.productName = { type = "string", required = true, description = "The model name, e.g. MODULAR." }
+params.spec = { type = "string", required = true, description = "The spec, e.g. STD or 220." }
+
+[[entry]]
 name = "core_equipment_repairs"
 source = "core"
 path = "/equipment/repairs"

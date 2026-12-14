@@ -1,0 +1,17 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].category": "null|string",
+ "data[].childCount": "integer",
+ "data[].isActive": "boolean",
+ "data[].machineCount": "integer",
+ "data[].name": "string",
+ "data[].number": "string",
+ "data[].onHand": "number",
+ "data[].partCount": "integer",
+ "data[].subassyId": "integer",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}
