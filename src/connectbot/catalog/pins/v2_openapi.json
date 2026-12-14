@@ -1497,6 +1497,194 @@
    }
   ]
  },
+ "/v2/secondary/plating/daily": {
+  "answers": "Plating day by day: pounds and entries sent and received, lots touched, trips started and ended, and the pounds and lots at the plater when the day ended. How much was at the plater on a given day; the busiest shipping days; the trend of work out at plating.",
+  "not_for": "A sum per month or year: use `/v2/secondary/plating/totals`. The entries behind a day: use `/v2/secondary/plating/events`. The lots out now: use `/v2/secondary/plating/trips` with `status` out.",
+  "notes": "One row for every calendar day, weekends and quiet days included, so the balance has no gaps. `poundsOut` is, over the trips out when the day ended, pounds shipped less pounds received so far, never below 0 for a trip; `lotsOut` counts those trips. A trip counts as out from its first shipment up to, not including, the day it ended. Today's row is provisional until the evening. `lotsShipped` and `lotsReceived` are distinct lots that day and do not add up across days.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/secondary/plating/events": {
+  "answers": "Every entry in the plating ledger: a lot's weight sent to the plater or received back, with when, who and the note. What shipped to plating yesterday; every entry for one lot; what came back this week.",
+  "not_for": "Stays with days out worked out: use `/v2/secondary/plating/trips`. Sums per period: use `/v2/secondary/plating/totals`. The lot's other history: use `/v2/studhub/lot-events`.",
+  "notes": "One row per entry, oldest first, from 2025-04-17. `type` is SHIP or RECEIVE and `pounds` the scale weight; nothing here counts studs. `note` is the operator's free text, usually the container (1 drum, 1 pan). `actor` is initials; GUE on most SHIP rows is a cut-off login from the old page, not a person. An entry logged in error is not deleted: it is corrected by an entry the other way. `meta.pounds` sums the rows returned, both directions together, so filter by `type` first. About 55 entries a month.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today. Ignored with `lot`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot: its whole ledger, whatever the dates.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only SHIP or RECEIVE.",
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/secondary/plating/summary": {
+  "answers": "Plating right now in one answer: how many pounds and lots are at the plater, the lot that has been there longest, pounds sent and received in the last 30 days, and how many days a trip to the plater typically takes. How much is out at plating; how long does plating take.",
+  "not_for": "The lots at the plater one by one: use `/v2/secondary/plating/trips` with `status` out. A trend: use `/v2/secondary/plating/totals`. Where one lot is on the floor: use `/studhub/lots/{lot}`. Plating cost, rates or purchase orders: nothing stores them here yet.",
+  "notes": "One object, not a list. Weights are pounds: the plating ledger never counts studs. `poundsOut` is pounds shipped less pounds received over the trips still out, and `lotsOut` counts them. `oldestLot`, `oldestShippedOn` and `oldestDaysSoFar` name the trip out longest. `poundsShipped`, `poundsReceived`, `tripsStarted` and `tripsEnded` cover the 30 days from `flowFrom`. `tripsBack` and the median, average, 90th percentile, least and most days cover trips that came back in the 92 days from `turnaroundFrom`, in calendar days. Rewritten each hour in business hours (`loadedAt`).",
+  "params": []
+ },
+ "/v2/secondary/plating/totals": {
+  "answers": "Pounds sent to the plater and received back in each day, week, month, quarter or year, the trips started and ended, and what was at the plater when the period ended. Pounds plated per month this year; whether more is going out than coming back.",
+  "not_for": "A row per day: use `/v2/secondary/plating/daily`. How long trips take: use `/v2/secondary/plating/turnaround`. Studs plated as a count: the ledger holds pounds only. Plating spend: nothing stores it yet.",
+  "notes": "`poundsShipped` and `poundsReceived` sum the ledger's entries in the period; received runs a little under or over shipped because the plating adds weight and the odd stud is lost. `tripsStarted` and `tripsEnded` count stays at the plater begun and ended in the period. `poundsOutAtEnd` and `lotsOutAtEnd` are the balance on the period's last day (today's for the current period); `poundsOutAverage` is the average daily balance over the period's `days`. `meta` sums the flow columns over the range. History starts 2025-04-17.",
+  "params": [
+   {
+    "description": "First day; default 1 January of `to`'s year.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "day, week (from Monday), month (default), quarter, year or total.",
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/secondary/plating/trips": {
+  "answers": "Each stay of a lot at the plater: when it shipped, when it came back, days out, pounds each way. Which lots are at the plater now and for how long; every trip for a part or customer; one lot's plating history; trips that took longest.",
+  "not_for": "A typical turnaround figure: use `/v2/secondary/plating/turnaround`. Single ledger entries: use `/v2/secondary/plating/events`. The lot's other steps: use `/v2/studhub/lot-steps` with `lot`.",
+  "notes": "One row per stay. A stay starts with the first shipment of a lot that is not out; more shipments while it is out are the same stay (`shipEntries`, `lastShippedOn`). `status` back means pounds received reached 95% of pounds shipped over the lot's ledger, the rule Connect's Receive button uses, on `endedOn`. closed means the lot moved on without that weight logged back: `endedBasis` signed_off is the day plating was signed off on the lot page, lot_closed the day the lot completed, last_entry the stay's last entry (which understates it). out means it is still there: `endedOn` and `daysOut` are null and `daysSoFar` counts calendar days since it shipped. `daysOut` is calendar days from `shippedOn` to `endedOn`; 0 is same day. `poundsReceived` includes drums logged after the stay ended. `partId` and `customer` are the lot's as it is now. About 25 stays start a month.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to today. Not needed with `lot`, `partId` or `customer`, or with `status` out.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Which day `from` and `to` test: shipped (default) or ended.",
+    "in": "query",
+    "name": "dateField",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot number.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only out, back or closed.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this stud part number, exactly.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer, exactly as STUDHUB spells it.",
+    "in": "query",
+    "name": "customer",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/secondary/plating/turnaround": {
+  "answers": "How many calendar days lots spend at the plater: overall, by part, by customer or by month. The typical plating turnaround; whether the plater is getting slower; which parts take longest.",
+  "not_for": "The trips behind a figure: use `/v2/secondary/plating/trips` with `dateField` ended. Time in the plating step as the lot page moved it: use `/v2/studhub/steps`. Turnaround by vendor or plating type: the ledger does not name either.",
+  "notes": "Only stays that came back (`status` back on `/v2/secondary/plating/trips`), counted by the day they came back. Days run from the first shipment to the day receipts reached 95% of the weight shipped, weekends included. Stays that ended in the range without that weight logged back are left out and counted in `meta.tripsClosedLeftOut`, because their end day is an estimate. `trips` is the stays in the group; the median, average, 90th percentile, least and most are over them. A group with one or two stays is an anecdote. Groups are ordered by trips, most first; months in date order.",
+  "params": [
+   {
+    "description": "First day a stay came back; default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "none (default, one row), part, customer or month.",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this stud part number.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer, exactly as STUDHUB spells it.",
+    "in": "query",
+    "name": "customer",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/studhub/cycle-time": {
   "answers": "How many days STUDHUB lots take from created to completed: overall, by part, by customer or by month. The typical lead time for a part; which customers' lots take longest; whether lots are getting faster.",
   "not_for": "Time at one step: use `/v2/studhub/steps`. A promised ship date or on-time shipping: nothing records a promise. Whether ESxD's forecast was right: use `/v2/studhub/esxd/accuracy`.",

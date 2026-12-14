@@ -275,3 +275,33 @@ reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
 source = "v2"
 path = "/v2/studhub/wpt"
 reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/summary"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/totals"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/daily"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/trips"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/turnaround"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/secondary/plating/events"
+reason = "Plating history dataset, live 2026-12-14; not yet catalogued"
