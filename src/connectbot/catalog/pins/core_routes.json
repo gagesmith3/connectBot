@@ -41,6 +41,16 @@
   "allowed": [],
   "permission": "Permissions::PUBLIC_ACCESS"
  },
+ "/equipment/parts/orders": {
+  "allowed": [
+   "status"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/equipment/parts/orders/{id}": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/equipment/parts/stock": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

@@ -409,6 +409,29 @@ rows = "data"
 params.q = "Part name or number text."
 
 [[entry]]
+name = "core_equipment_part_orders"
+source = "core"
+path = "/equipment/parts/orders"
+group = "Equipment"
+answers = "Purchase orders for equipment parts: vendor, PO number, order date, who requested it, status (requested, ordered, partially received, backordered), line count and total quantity. 'what parts orders are open', 'is there a PO out to AL TRANSF'."
+not_for = "One PO's lines and receipts: use core_equipment_part_order. Customer sales orders: use the Orders tools."
+notes = "Live. Open orders by default; status=closed gives completed and cancelled, the most recent 150 only (meta.capped). An order at 'requested' has no PO number yet."
+rows = "data"
+params.status = "open (default) or closed. Nothing else."
+
+[[entry]]
+name = "core_equipment_part_order"
+source = "core"
+path = "/equipment/parts/orders/{id}"
+group = "Equipment"
+answers = "One equipment parts purchase order: its lines (part, qty requested, received, backordered), Release delivery milestones, receipts logged against it and its notes trail."
+not_for = "All parts orders: use core_equipment_part_orders."
+notes = "Live. Unit costs are never shown."
+sample_from = { tool = "core_equipment_part_orders", field = "data[0].orderId", param = "id" }
+params.id = "The order id (orderId), not the PO number."
+hidden = ["items[].unitCost"]
+
+[[entry]]
 name = "core_equipment_repairs"
 source = "core"
 path = "/equipment/repairs"

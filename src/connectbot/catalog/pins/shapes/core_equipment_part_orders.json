@@ -1,0 +1,21 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].createdAt": "string",
+ "data[].itemCount": "integer",
+ "data[].notes": "null",
+ "data[].orderDate": "string",
+ "data[].orderId": "integer",
+ "data[].orderType": "string",
+ "data[].poNumber": "string",
+ "data[].requestedBy": "string",
+ "data[].status": "string",
+ "data[].statusLabel": "string",
+ "data[].totalQty": "integer",
+ "data[].updatedAt": "string",
+ "data[].vendor": "string",
+ "meta": "object",
+ "meta.capped": "boolean",
+ "meta.status": "string",
+ "meta.total": "integer"
+}
