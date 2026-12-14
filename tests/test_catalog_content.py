@@ -64,6 +64,8 @@ EXCLUDED = {
     "/ready",
     "/me/drawer",
     "/me/tickets/count",
+    "/me/tickets",
+    "/me/tickets/{id}",
     "/platform/users",
     "/platform/users/{login}",
     "/platform/users/{login}/roles",

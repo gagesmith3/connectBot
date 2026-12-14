@@ -18,6 +18,16 @@ reason = "per signed-in user; the key is a service login"
 
 [[excluded]]
 source = "core"
+path = "/me/tickets"
+reason = "per signed-in user, scoped to their resolver groups; the key is in none, so it always reads nothing"
+
+[[excluded]]
+source = "core"
+path = "/me/tickets/{id}"
+reason = "per signed-in user, scoped to their resolver groups; the key is in none, so it always reads nothing"
+
+[[excluded]]
+source = "core"
 path = "/platform/users"
 reason = "admin; the key is never granted manage_roles / manage_groups"
 

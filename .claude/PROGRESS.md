@@ -5,6 +5,11 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-14: ticket reads excluded
+- Core added `GET /me/tickets` (your inbox or closed register) and `/me/tickets/{id}`. Both are
+  scoped to the reader's resolver groups with no override, and the key is in no group, so they always
+  read nothing here: excluded. Ticket history stays on the v2 ticket tools.
+
 ## 2026-12-14: sub-assemblies and machine BOMs
 - Four new Core reads, all `@authenticated` and with no money: `core_equipment_subassemblies` (the
   register), `core_equipment_subassembly` (one sub: parts, children, the machines that list it),

@@ -249,8 +249,24 @@
   "allowed": null,
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/me/tickets": {
+  "allowed": [
+   "status",
+   "q",
+   "type",
+   "group",
+   "sort",
+   "page",
+   "perPage"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/me/tickets/count": {
   "allowed": null,
+  "permission": "Permissions::AUTHENTICATED"
+ },
+ "/me/tickets/{id}": {
+  "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
  "/orders/customer": {
