@@ -1497,6 +1497,265 @@
    }
   ]
  },
+ "/v2/studhub/cycle-time": {
+  "answers": "How many days STUDHUB lots take from created to completed: overall, by part, by customer or by month. The typical lead time for a part; which customers' lots take longest; whether lots are getting faster.",
+  "not_for": "Time at one step: use `/v2/studhub/steps`. A promised ship date or on-time shipping: nothing records a promise. Whether ESxD's forecast was right: use `/v2/studhub/esxd/accuracy`.",
+  "notes": "Completed lots only, counted by closing day. Days are calendar days from the lot's create date to its closing day, so they include time waiting to start. `lots` is every completed lot in the group; `lotsTimed` is those with both days, and the median, average, 90th percentile, least and most rest on them. The closing day is recorded on about half the lots and otherwise taken from the lot's history (see `closedBasis` on `/v2/studhub/lots`), so treat a difference of a day or two as noise. A group with one or two lots is an anecdote. Groups are ordered by lots, most first; months in date order.",
+  "params": [
+   {
+    "description": "First closing day; default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last closing day (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "none (default, one row), part, customer or month.",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this stud part number.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer, exactly as STUDHUB spells it.",
+    "in": "query",
+    "name": "customer",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/lot-events": {
+  "answers": "Everything logged against a STUDHUB lot: step moves, header changes, edits, counts, packing, plating shipments and receipts, with who did it. One lot's full history; who moved lots yesterday; every plating shipment in a week.",
+  "not_for": "Step start and finish already worked out: use `/v2/studhub/lot-steps`. Boxes packed with quantities: use `/v2/studhub/packing`. Counting lots: use `/v2/studhub/lots/totals`.",
+  "notes": "One row per change, oldest first, back to 2025-01. `type` MOVE is a step or status move (`title` is the step, NEW HEADER or NEW STATUS; `detail` is the new value); ADJ is a field edited (`title` the field, `detail` the new value); ADD is the lot's creation; PACK, WPT, PLATING_SHIP, PLATING_RECEIVE, UPDATE COUNT and a few older types say what they are. `day` is the shop day the change was logged for. `eventAt` is null on most rows before 2026-09-28, which have a day only. `actor` is the person's initials. About 1,500 rows a month. `detail` is free text on some types.",
+  "params": [
+   {
+    "description": "First day; default the 7 days to today. Ignored with `lot`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 31 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot: its whole history, whatever the dates.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only this type, for example MOVE, ADJ, PACK or PLATING_SHIP.",
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/lot-steps": {
+  "answers": "When each STUDHUB lot started and finished each step. One lot's whole route with dates; every lot that finished threading last week; the lots behind a slow step.",
+  "not_for": "A summary per step: use `/v2/studhub/steps`. Step times to the minute for ESxD scoring: use `/v2/studhub/esxd/scores`. What a lot is doing right now: use `/api/v1/studhub/lots/{lot}`.",
+  "notes": "One row per lot per step, in route order (`position` 1 to 7). `startedOn` is the first move to PROCESSING and `completedOn` the last move to COMPLETED; `startedAt` and `completedAt` carry a time only where the move had one (reliably from 2026-09-28). `days` is calendar days between them, null unless both are known. `status` is the step's status now; N/A means the lot skips the step. `moves` counts the step's logged moves. With `lot`, every step of that lot; otherwise only steps completed in the range.",
+  "params": [
+   {
+    "description": "First day a step was completed; default the 92 days to today. Ignored with `lot`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot: its whole route, whatever the dates.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only heading, threading, plating, trimming, rollSort, cleaning or packing.",
+    "in": "query",
+    "name": "step",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/lots": {
+  "answers": "STUDHUB stud lots as rows, with history back to 2025-01: lots created or closed in a period, every lot for a part or a customer, the open lots, one lot's dates and step statuses. Which lots were completed last month; how many lots a customer has had; how long one lot took.",
+  "not_for": "A count per period: use `/v2/studhub/lots/totals`. Where a lot is on the floor right now with its full detail: use `/api/v1/studhub/lots/{lot}`. Stud stock on hand: use `/v2/studhub/stock/daily`. Studs headed per day: use `/v2/heading/days`.",
+  "notes": "One row per lot, as it is now, rewritten each hour (`meta.loadedAt`). `status` is PENDING, PROCESSING, COMPLETED or CANCELLED. `quantity` is studs asked for; `countMade` is studs counted off the header and is often null. `createdOn` is the lot's create date. `closedOn` is set only on completed and cancelled lots and `closedBasis` says how the day was found: recorded (on the lot; about half), packing (the day packing last completed) or last_event (the day of the lot's last logged change; the weakest). `daysOpen` is calendar days from `createdOn` to `closedOn`. The seven `*Status` fields are each step's status now: WAITING, PROCESSING, PAUSED, COMPLETED or N/A (the lot skips that step). `meta.studs` sums `quantity`. About 100 lots are created a month.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to today. Not needed with `lot`, `partId` or `customer`, or with `status` PENDING or PROCESSING.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Which day `from` and `to` test: created (default) or closed.",
+    "in": "query",
+    "name": "dateField",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot number.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only PENDING, PROCESSING, COMPLETED or CANCELLED.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this stud part number, exactly.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this customer, exactly as STUDHUB spells it.",
+    "in": "query",
+    "name": "customer",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only lots assigned to this header, for example SP11.",
+    "in": "query",
+    "name": "header",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/lots/totals": {
+  "answers": "How many STUDHUB lots were created, completed and cancelled in each day, week, month, quarter or year, and the studs in them. Lots completed per month this year; whether the shop is closing lots as fast as it opens them.",
+  "not_for": "The lots behind a count: use `/v2/studhub/lots` with `dateField`. Studs headed: use `/v2/heading/totals`. Sales: use `/v2/sales/totals`.",
+  "notes": "Created counts go by create date; completed and cancelled counts go by closing day (`closedOn` of `/v2/studhub/lots`, which is estimated from the lot's history for about half the lots). `studsRequested` and `studsCompleted` sum the quantity asked for; `studsMade` sums the header count where one was entered and understates. A period with nothing in it has no row. `meta` carries the sum of each column over the range.",
+  "params": [
+   {
+    "description": "First day; default 1 January of `to`'s year.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "day, week (from Monday), month (default), quarter, year or total.",
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/packing": {
+  "answers": "Every box counted off the STUDHUB packing bench: lot, part, studs, who and when. Studs packed per day or by person; what was packed for a lot; packing output last week.",
+  "not_for": "What shipped to customers: use `/api/v1/orders/ship-orders`. Studs headed: use `/v2/heading/days`. Stock on the shelf: use `/v2/studhub/stock/daily`.",
+  "notes": "One row per count entered, oldest first. A lot is packed over several sittings, so a lot's packed figure is the sum of its rows, never the latest one; a miscount is corrected by a further row. `meta.unitsPacked` sums the rows returned and `meta.lots` counts distinct lots. Counts start 2025-12-22 (`meta.recordsFrom`) and are complete from 2026-01. About 120 rows a month.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today. Not needed with `lot` or `partId`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 92 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only this stud part number.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/steps": {
+  "answers": "How long STUDHUB lots spend at each step (heading, threading, plating, trimming, roll sorting, cleaning, packing) and how many lots are in or waiting for each step now. Which step is slowest; where lots are piling up; whether threading got faster this quarter.",
+  "not_for": "One lot's steps: use `/v2/studhub/lot-steps` with `lot`. Time out at the plater by vendor: nothing stores that yet. Whole-lot time: use `/v2/studhub/cycle-time`. Header run hours: use `/v2/heading/headers`.",
+  "notes": "Always seven rows, in route order. A step's time is calendar days from its first move to PROCESSING to its last move to COMPLETED, so it includes pauses, nights and weekends and is not run time; 0 means started and finished the same day. `lotsFinished` counts lots whose step completed in the range; `lotsTimed` is how many of those also have a start, and the median, average, 90th percentile, least and most rest on those only. Plating is usually completed without a PROCESSING move, so few plating rows are timed. `processingNow`, `pausedNow` and `waitingNow` count open lots by the step's status now and ignore the range. Step moves start 2025-02-06 (`meta.stepRecordsFrom`).",
+  "params": [
+   {
+    "description": "First day a step was completed; default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/studhub/stock/daily": {
   "answers": "Every stud part's quantity on hand on past days, as Sage reported it. How one part's stock moved day to day.",
   "not_for": "Stock right now: use `/api/v1/studhub/inventory`. Studs made or shipped in a period: use `/v2/heading/totals` or `/v2/sales/items`.",
@@ -1525,6 +1784,41 @@
    },
    {
     "description": "Only this stud part.",
+    "in": "query",
+    "name": "partId",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/studhub/wpt": {
+  "answers": "Every STUDHUB weight-per-thousand sample: the weight of a thousand studs of a part, taken on a lot. A part's weight over time; whether a lot ran heavy or light; the latest sample for a part.",
+  "not_for": "Wire weight used: use `/v2/livewire/usage`. The standard weight the system uses for a part: use `/api/v1/studhub/parts`. Scrap: nothing records it.",
+  "notes": "One row per sample, oldest first. `weightPerThousand` is pounds per thousand studs. `day` is null on a handful of old rows with no date, and `lot` can name a lot that no longer exists. About 840 samples in all, so `partId` alone returns a part's whole history.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to today. Not needed with `lot` or `partId`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this lot.",
+    "in": "query",
+    "name": "lot",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only this stud part number.",
     "in": "query",
     "name": "partId",
     "required": false,

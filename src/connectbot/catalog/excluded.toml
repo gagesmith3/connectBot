@@ -235,3 +235,43 @@ reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
 source = "v2"
 path = "/v2/equipment/parts/reorder"
 reason = "equipment parts dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/lots"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/lots/totals"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/steps"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/lot-steps"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/cycle-time"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/lot-events"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/packing"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
+
+[[excluded]]
+source = "v2"
+path = "/v2/studhub/wpt"
+reason = "STUDHUB lot history dataset, live 2026-12-11; not yet catalogued"
