@@ -67,6 +67,10 @@
   "allowed": [],
   "permission": "Permissions::PUBLIC_ACCESS"
  },
+ "/equipment/repairs/{ref}": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/equipment/repairs/{ref}/pictures": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

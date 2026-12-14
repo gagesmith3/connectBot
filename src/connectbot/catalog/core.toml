@@ -437,9 +437,20 @@ source = "core"
 path = "/equipment/repairs"
 group = "Equipment"
 answers = "Open repair tickets right now: customer, serials, stage, received date, notes."
-not_for = "Closed or past repairs: use v2_equipment_repair_events / v2_equipment_repairs_daily."
+not_for = "One repair in full (parts, notes, history), open or closed: use core_equipment_repair. Repair counts over time: use v2_equipment_repair_events / v2_equipment_repairs_daily."
 notes = "Live; open repairs only."
 rows = "data"
+
+[[entry]]
+name = "core_equipment_repair"
+source = "core"
+path = "/equipment/repairs/{ref}"
+group = "Equipment"
+answers = "One repair in full, open or closed: customer, stage, the machine and gun with their status and location, intake checklist, repair analysis (reason, root cause, corrective action), parts used, dated notes (noteLog), history newest first and picture counts. 'what was done on EREP-224', 'why did repair 195 come in'."
+not_for = "Which repairs are open now: use core_equipment_repairs. Repair counts or turnaround over time: use the v2 repair tools."
+notes = "Live. noteLog holds the dated notes; notes is an old single-text field and is usually empty."
+sample_from = { tool = "core_equipment_repairs", field = "data[0].ref", param = "ref" }
+params.ref = "The repair reference, EREP-224 or just 224."
 
 [[entry]]
 name = "core_equipment_serials"

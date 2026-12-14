@@ -5,6 +5,12 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-14: one repair in full
+- `core_equipment_repair` (`GET /equipment/repairs/{ref}`, open or closed): equipment, intake, analysis,
+  parts, dated notes (`noteLog`), history and pictures; a new Core read with no costs. Its shape pin also
+  carries `noteLog[]` and `pictures.*[]`, added by hand because the sampled repair had none. Eval row
+  `core-repair-detail` passed ($0.15).
+
 ## 2026-12-14: equipment parts purchase orders
 - `core_equipment_part_orders` (`GET /equipment/parts/orders`, `status=open|closed`) and
   `core_equipment_part_order` (`/{id}`: lines, milestones, receipts, notes), both new Core reads.
