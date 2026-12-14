@@ -1342,6 +1342,187 @@
   "not_for": "Whether a run succeeded: use `/v2/platform/compute/runs`.",
   "params": []
  },
+ "/v2/platform/tickets": {
+  "answers": "Tickets one row each, any group: number, type, group, title, status, who raised it and when, who closed it and when, days to close. The open tickets now; tickets raised last week; every newCertReq ticket this month; one ticket by number; what was resolved yesterday.",
+  "not_for": "Counts per period: use `/v2/platform/tickets/totals`. The ticket's body text or resolution notes: they are not stored here; open the ticket in Connect. What was open on a past day: use `/v2/platform/tickets/active/daily`.",
+  "notes": "One row per ticket as it stands at the last hourly load, oldest first. `status` is ACTIVE, RESOLVED or CANCELLED. `closedOn` is the day it was resolved or cancelled; null while ACTIVE and for 144 early RESOLVED tickets that carry no date. `createdAt` and `closedAt` are null before 2026-01-19, when only the day was kept (`meta.timesFrom`); `hoursToClose` needs both. `daysToClose` is calendar days; `ageDays` is days open so far for an ACTIVE ticket. `title` is cut at 45 characters by Connect. `hasNotes` says resolution notes exist. A reopen clears the close in Connect: `firstClosedOn` keeps the first close and `reopenCount` counts reopens seen since 2026-12-14. `createdBy` and `closedBy` are initials; SYS is Connect itself.",
+  "params": [
+   {
+    "description": "First day; default the 31 days to today. Not needed with `ticketId`, or with `status` ACTIVE.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 366 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Which day `from` and `to` test: created (default) or closed.",
+    "in": "query",
+    "name": "dateField",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket number.",
+    "in": "query",
+    "name": "ticketId",
+    "required": false,
+    "type": "integer"
+   },
+   {
+    "description": "Only ACTIVE, RESOLVED or CANCELLED.",
+    "in": "query",
+    "name": "status",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket group, exactly.",
+    "in": "query",
+    "name": "group",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket type, exactly.",
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/platform/tickets/active/daily": {
+  "answers": "The tickets that were open on a given day, from a snapshot taken each day: number, type, group, title and how many days it had been open. What was open last Friday; how the open list changed over two weeks; was this ticket open on that day.",
+  "not_for": "Any day before 2026-12-14: nothing recorded it. The open tickets now with full detail: use `/v2/platform/tickets` with `status` ACTIVE. Counts opened and closed per period: use `/v2/platform/tickets/totals`.",
+  "notes": "One row per ticket per day it was ACTIVE when the snapshot was taken. With no parameters it is the latest stored day. Today's rows are provisional (`isFinal` false) and rewritten hourly until the evening run makes them final, weekends included. A day with no rows had nothing open or no snapshot; `meta.days` counts the days that returned rows. `ageDays` is calendar days from the day raised to the snapshot day. This is what keeps a ticket's open days on record after a reopen or close overwrites it in Connect.",
+  "params": [
+   {
+    "description": "One day. Default the latest stored day. Not with `from` / `to`.",
+    "in": "query",
+    "name": "date",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "First day of a range; default the 31 days to `to`.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day of a range (at most 92 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket group, exactly.",
+    "in": "query",
+    "name": "group",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/platform/tickets/groups": {
+  "answers": "Ticket groups, or ticket types, ranked: how many each has open now and how old the oldest is, how many were opened, resolved and cancelled in a range, and the median, average and 90th percentile days to resolve. Which group has the most open tickets; which type takes longest to close; who is keeping up.",
+  "not_for": "A trend over time: use `/v2/platform/tickets/totals` with `groupBy`. The tickets behind a group: use `/v2/platform/tickets` with `group` or `type`. Who is in a group: use `/platform/groups`.",
+  "notes": "`active` and `oldestAgeDays` are as of now, whatever the range. `opened` counts tickets raised in the range; `resolved` and `cancelled` those closed in it. The days-to-resolve figures are over the RESOLVED tickets closed in the range, in calendar days from the day raised to the day closed (0 is same day); cancelled tickets are left out. A group with one or two resolved tickets is an anecdote. Groups with nothing open and nothing in the range are not listed. `meta.active` is every open ticket.",
+  "params": [
+   {
+    "description": "First day; default the 92 days to today.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "group (default) or type.",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "open (default: most open first), opened, resolved, or daysToClose (slowest median first).",
+    "in": "query",
+    "name": "sort",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
+ "/v2/platform/tickets/summary": {
+  "answers": "Tickets (andons) right now across every group: how many are open and in which groups, the oldest one, how many were opened, resolved and cancelled in the last 30 days, and the typical days to resolve over the last 92. How are tickets doing; is anything sitting open.",
+  "not_for": "One person's own inbox: use `/me/tickets/count` or Connect's myIWT page. Counts per month or by group over time: use `/v2/platform/tickets/totals`. Which group is slowest: use `/v2/platform/tickets/groups`. The tickets themselves: use `/v2/platform/tickets`.",
+  "notes": "Counts every group's tickets, not only the ones the asker resolves for. `active` is tickets with status ACTIVE as of the last hourly load (`loadedAt`); `activeGroups` splits it, most first. `opened`, `resolved` and `cancelled` cover the 30 days from `flowFrom`. The days-to-resolve figures are over RESOLVED tickets closed since `closeFrom`, in calendar days; cancelled tickets are left out because most cancellations were bulk clean-ups. Tickets start 2024-12-18; times of day from 2026-01-19; the daily open snapshot from 2026-12-14.",
+  "params": []
+ },
+ "/v2/platform/tickets/totals": {
+  "answers": "Tickets opened, resolved and cancelled in each day, week, month, quarter or year, whole or split by group or by type. Tickets raised per month this year; whether more are being opened than closed; how many part shortage tickets were raised each quarter.",
+  "not_for": "How long tickets take to close: use `/v2/platform/tickets/groups`. The tickets behind a count: use `/v2/platform/tickets`. How many were open on a past day: use `/v2/platform/tickets/active/daily` (from 2026-12-14 only).",
+  "notes": "`opened` counts by the day a ticket was raised; `resolved` and `cancelled` by the day it was closed. `net` is opened less both. 144 early RESOLVED tickets carry no close date and are in no period's `resolved`. Cancellations are dominated by bulk clean-ups: 1,175 on 2026-09-25, 182 on 2025-04-24 and 119 on 2026-10-05, mostly part and sub-assembly shortage tickets, so a spike in `cancelled` is housekeeping, not work done. A reopened ticket leaves the period it was first resolved in. Periods with nothing have no row. `meta` sums the three columns over the range.",
+  "params": [
+   {
+    "description": "First day; default 1 January of `to`'s year.",
+    "in": "query",
+    "name": "from",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Last day; default today (at most 1,100 days).",
+    "in": "query",
+    "name": "to",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "day, week (from Monday), month (default), quarter, year or total.",
+    "in": "query",
+    "name": "period",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "none (default, one row per period), group or type.",
+    "in": "query",
+    "name": "groupBy",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket group, exactly (for example equipAndons, livewireAndons).",
+    "in": "query",
+    "name": "group",
+    "required": false,
+    "type": "string"
+   },
+   {
+    "description": "Only this ticket type, exactly (for example repairReady, newCertReq, partShortage).",
+    "in": "query",
+    "name": "type",
+    "required": false,
+    "type": "string"
+   }
+  ]
+ },
  "/v2/sales/customers": {
   "answers": "Customers ranked by sales dollars in a range, or one named customer's sales (search), with order counts and share of the total.",
   "not_for": "What a customer bought: use `/v2/sales/items` with customerId. Their orders: use `/v2/sales/orders`.",
