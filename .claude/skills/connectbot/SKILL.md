@@ -63,6 +63,11 @@ lookup that chains through another call, add one line to `catalog/map.md` (tools
 backticks, no parameter value lists, under 14,000 characters), then run
 `tools\prompt_size.py` to see the new prompt size.
 
+**Every entry adds about 500 tokens to every asker's prompt**, map line or not. After adding
+several, run `tools\prompt_size.py`: the cold prompt alone must stay well under
+`QUESTION_MAX_DOLLARS`, or the first question after a quiet spell fails on the limit before
+it fetches anything. Raising that limit is the user's call.
+
 ## Verify
 
 1. `venv\Scripts\python.exe -m src.connectbot.ask "<question>" --user <id>` answers
