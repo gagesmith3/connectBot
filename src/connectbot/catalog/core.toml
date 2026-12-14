@@ -687,3 +687,22 @@ params.pass = "1 to include passivation."
 params.clean = "1 to include cleaning."
 params.trim = "Trim level."
 params.tariff = "1 to include tariff."
+
+[[entry]]
+name = "core_secondary_plating"
+source = "core"
+path = "/secondary/plating"
+group = "Studhub"
+answers = "The plating board right now: every lot out at the plater (part, customer, pounds shipped and back, days out, last shipped) with poundsOut as the total still out, and the lots ready to send, grouped (shipGroups). 'what's at the plater', 'what's been out longest', 'what's ready to go to plating'."
+not_for = "Plating over time (trips, turnaround, pounds per day): use the v2 plating tools. Shipments logged but not yet on a PO: use core_secondary_plating_shipments."
+notes = "Live. A lot stays at the plater until 95% of the pounds shipped are back."
+
+[[entry]]
+name = "core_secondary_plating_shipments"
+source = "core"
+path = "/secondary/plating/shipments"
+group = "Studhub"
+answers = "Shipments logged for the plater that are not on a PO yet: lot, pounds, pallet, plating type, who logged it and when. 'what's logged to go out to the plater', 'is lot 12074 on the next plating PO'."
+not_for = "Lots at the plater now: use core_secondary_plating."
+notes = "Live; usually empty between ship days, because Generate PO turns them into POs."
+rows = "data"

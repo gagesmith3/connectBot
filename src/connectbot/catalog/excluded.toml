@@ -220,3 +220,13 @@ reason = "shop TV feed; core_equipment_repairs answers the same questions"
 source = "core"
 path = "/equipment/parts/stock"
 reason = "every part's stock in one read, built for compute's daily snapshot; v2_equipment_parts_daily and v2_equipment_parts_reorder answer from it"
+
+[[excluded]]
+source = "core"
+path = "/secondary/plating/pos"
+reason = "needs secondary_plating_log, which the key lacks; carries the plater's rates and amounts"
+
+[[excluded]]
+source = "core"
+path = "/secondary/plating/pos/{id}"
+reason = "needs secondary_plating_log, which the key lacks; carries the plater's rates and amounts"

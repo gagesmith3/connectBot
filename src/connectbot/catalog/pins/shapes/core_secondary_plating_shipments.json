@@ -1,0 +1,18 @@
+{
+ "data": "array",
+ "data[]": "object",
+ "data[].editedAt": "string|null",
+ "data[].editedBy": "string|null",
+ "data[].id": "integer",
+ "data[].loggedAt": "string",
+ "data[].loggedBy": "string",
+ "data[].lot": "integer",
+ "data[].notes": "string",
+ "data[].palletNo": "integer|null",
+ "data[].platingType": "string",
+ "data[].weightLbs": "number",
+ "meta": "object",
+ "meta.page": "integer",
+ "meta.perPage": "integer",
+ "meta.total": "integer"
+}

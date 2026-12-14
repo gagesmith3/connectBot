@@ -55,6 +55,8 @@ EXCLUDED = {
     "/heading/plan-tv",
     "/livewire/tv",
     "/secondary/plating-tv",
+    "/secondary/plating/pos",
+    "/secondary/plating/pos/{id}",
     "/studhub/tv",
     "/studhub/coldheaded/suggestions",
     "/studhub/lead-times",

@@ -5,6 +5,13 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-14: the live plating board
+- `core_secondary_plating` (`GET /secondary/plating`: lots at the plater, pounds out, lots ready to send) and
+  `core_secondary_plating_shipments` (logged, not yet on a PO), both new Core reads with no money. The
+  shipments pin's `data[]` fields are hand-written, since the list was empty. `GET /secondary/plating/pos`
+  and `/{id}` are excluded: they need `secondary_plating_log` and carry the plater's rates.
+  Eval row `core-plating-board` passed ($0.16).
+
 ## 2026-12-14: one repair in full
 - `core_equipment_repair` (`GET /equipment/repairs/{ref}`, open or closed): equipment, intake, analysis,
   parts, dated notes (`noteLog`), history and pictures; a new Core read with no costs. Its shape pin also

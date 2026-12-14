@@ -387,9 +387,25 @@
   ],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/secondary/plating": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/secondary/plating-tv": {
   "allowed": [],
   "permission": "Permissions::PUBLIC_ACCESS"
+ },
+ "/secondary/plating/pos": {
+  "allowed": null,
+  "permission": "secondary_plating_log"
+ },
+ "/secondary/plating/pos/{id}": {
+  "allowed": null,
+  "permission": "secondary_plating_log"
+ },
+ "/secondary/plating/shipments": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
  },
  "/studhub/coldheaded/items": {
   "allowed": [],
