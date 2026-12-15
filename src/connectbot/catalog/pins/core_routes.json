@@ -452,6 +452,10 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/secondary/steps/{step}": {
+  "allowed": [],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/studhub/coldheaded/items": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

@@ -5,6 +5,11 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-15: secondary step boards
+- New `core_secondary_step_board` (`GET /secondary/steps/{step}`, step = threading | trimming | roll-sort |
+  cleaning): lots in progress and waiting/paused at the step, oldest first, with part and age. Nullable part
+  fields and `ageDays` pinned by hand. Eval row `core-step-board` passed ($0.17).
+
 ## 2026-12-15: heading performance by day
 - New `core_heading_performance` (`GET /heading/performance?from=&to=`): Prior Performance's day list,
   up to 92 days, each day's plan, state and (when completed) actuals and hit goal, plus window totals.

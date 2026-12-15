@@ -755,6 +755,17 @@ not_for = "Plating over time (trips, turnaround, pounds per day): use the v2 pla
 notes = "Live. A lot stays at the plater until 95% of the pounds shipped are back."
 
 [[entry]]
+name = "core_secondary_step_board"
+source = "core"
+path = "/secondary/steps/{step}"
+group = "Studhub"
+answers = "One secondary step board right now (threading, trimming, roll-sort or cleaning): the lots in progress at that step and the lots waiting or paused there, oldest first, each with part, description, customer, quantity, created date and age in days. 'What's waiting for threading', 'what's on the trimming board', 'oldest lot waiting for cleaning'."
+not_for = "Plating: use core_secondary_plating. One lot's whole route: use core_studhub_lot. Step times over history: use the v2 STUDHUB tools."
+notes = "Live. ageBand is the board's colour: fresh up to 6 weeks, aging up to 8, overdue after. A lot waiting at a step may still be at an earlier one."
+sample.step = "threading"
+params.step = { type = "string", enum = ["threading", "trimming", "roll-sort", "cleaning"], description = "Which board." }
+
+[[entry]]
 name = "core_secondary_plating_shipments"
 source = "core"
 path = "/secondary/plating/shipments"
