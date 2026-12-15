@@ -133,6 +133,13 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/heading/performance": {
+  "allowed": [
+   "from",
+   "to"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/heading/plan-tv": {
   "allowed": [],
   "permission": "Permissions::PUBLIC_ACCESS"

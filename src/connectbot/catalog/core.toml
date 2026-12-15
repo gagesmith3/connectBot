@@ -37,6 +37,18 @@ open = ["hourly[].hours[].rate"]  # studs per hour
 params.date = "A past day, YYYY-MM-DD (default today)."
 
 [[entry]]
+name = "core_heading_performance"
+source = "core"
+path = "/heading/performance"
+group = "Heading"
+answers = "Heading plan against actual, day by day over a window of up to 92 days, newest first: each day's plan volume and state (completed, pending end of day, open, missing a plan), and for a completed day the actual studs, rate per header, volume and rate as a percent of plan, and whether it hit goal; plus the window's totals (days completed, days hit goal, planned and actual volume, average rate). 'How did heading do last week', 'how many days did we hit plan this month', 'which days were missing a plan'."
+not_for = "Today live or one day's per-header detail: use core_heading_planning. Longer trends: use v2_heading_summary / v2_heading_totals."
+notes = "Hit goal means actual within 5% of plan either way (a day 20% over is a miss: the plan was wrong). Only a completed day has actuals. Weekends are listed only when they had a plan."
+open = ["totals", "totals.averageRate"]  # stud counts and studs per hour, not money
+params.from = "First day, YYYY-MM-DD (default 13 days before to)."
+params.to = "Last day, YYYY-MM-DD (default today; a later date stops at today). At most 92 days from from."
+
+[[entry]]
 name = "core_heading_headers"
 source = "core"
 path = "/heading/headers"

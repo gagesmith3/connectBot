@@ -5,6 +5,12 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-15: heading performance by day
+- New `core_heading_performance` (`GET /heading/performance?from=&to=`): Prior Performance's day list,
+  up to 92 days, each day's plan, state and (when completed) actuals and hit goal, plus window totals.
+  `totals` / `totals.averageRate` marked open (studs, not money); nullable `planId` / `plannedHeaderRate` /
+  `planStuds` pinned by hand. Eval row `core-heading-performance` passed ($0.17).
+
 ## 2026-12-14: completed builds
 - `core_equipment_builds` takes `status=open|completed`. Completed is the latest 150, newest first
   (`meta.capped`), the Completed Builds page's set; open is unchanged. `meta.status` / `meta.capped`
