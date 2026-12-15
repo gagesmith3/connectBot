@@ -560,6 +560,13 @@
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"
  },
+ "/studhub/stock-position": {
+  "allowed": [
+   "partId",
+   "detail"
+  ],
+  "permission": "Permissions::AUTHENTICATED"
+ },
  "/studhub/trim-backlog": {
   "allowed": [],
   "permission": "Permissions::AUTHENTICATED"

@@ -188,6 +188,20 @@ params.partId = "Exact part id, e.g. 2-CDS200007."
 params.q = "Text found in the part id or description, e.g. 6-32 X 7/8."
 
 [[entry]]
+name = "core_studhub_stock_position"
+source = "core"
+path = "/studhub/stock-position"
+group = "Studhub"
+answers = "Do we have enough of a stud part, and do we need to make more: per part, on hand (Sage) + still to come from open lots (inProduction) - still to ship on open orders (owed) = projected, with availableNow (on hand - owed) and a verdict: short (short even after the lots finish), covered-by-lots, covered, no-demand. With detail=1, the lots and orders behind the figures. 'Can we cover 2-CDS200005', 'what do we need to make', 'which parts are short after what is being made'."
+not_for = "Stock alone: use core_studhub_inventory. Open orders by customer: use core_orders_open. Where one lot is: use core_studhub_lot."
+notes = "Live; the four figures come from one read so they add up. Without partId it lists every part with something owed or an open lot, most short first. A null figure means its source could not be read (meta.ordersUnavailable / meta.lotsUnavailable), never zero. packedRecently pieces were packed in the last 30 minutes and are not yet in onHand, so the part reads low by that much until the Sage feed refreshes. Pieces, no dollars."
+rows = "data"
+sample.detail = "1"
+params.partId = "One part id, or several separated by commas (100 at most), e.g. 2-CDS200007."
+params.detail = { type = "string", enum = ["0", "1"], description = "1 adds each part's lots and orders." }
+
+
+[[entry]]
 name = "core_studhub_sellable_parts"
 source = "core"
 path = "/studhub/sellable-parts"
@@ -606,7 +620,7 @@ source = "core"
 path = "/orders/items"
 group = "Orders"
 answers = "Open Sage orders added up by part: quantity ordered, shipped and still to ship for each part, what is on hand and whether stock covers it (no dollars): 'how many 2-CDS200005 are on order', 'which parts are short for open orders'."
-not_for = "The orders themselves, by customer or bucket: use core_orders_open. One order: use core_orders_order."
+not_for = "The orders themselves, by customer or bucket: use core_orders_open. One order: use core_orders_order. Whether open lots will cover the gap (what to make): use core_studhub_stock_position."
 notes = "Live. One row per part across every open order. Pass itemId when the question names parts: without it every part with open demand comes back."
 rows = "data"
 params.itemId = "One part id, or several separated by commas (100 at most)."

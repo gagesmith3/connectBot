@@ -5,6 +5,13 @@ why if it isn't obvious. Entries before 2026-10-07 were rebuilt from file
 timestamps and the log, because the project had no git history. Their dates are
 when the file was **last touched**, not necessarily when each feature landed.
 
+## 2026-12-15: stud stock position
+- New `core_studhub_stock_position` (`GET /studhub/stock-position?partId=&detail=`): per part on hand +
+  in production - owed = projected, with a verdict (short / covered-by-lots / covered / no-demand). Sampled
+  with `detail=1` so the lots[] and orders[] pins stay filled; the four figures, `onHandSource` and `verdict`
+  pinned nullable by hand (null = source unreadable). `core_orders_items` now points here for "what to make".
+  Eval row `core-stock-position` passed ($0.18).
+
 ## 2026-12-15: secondary step boards
 - New `core_secondary_step_board` (`GET /secondary/steps/{step}`, step = threading | trimming | roll-sort |
   cleaning): lots in progress and waiting/paused at the step, oldest first, with part and age. Nullable part
