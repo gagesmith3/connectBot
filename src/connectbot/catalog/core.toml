@@ -295,9 +295,9 @@ name = "core_livewire_spool_adjustments"
 source = "core"
 path = "/livewire/spools/{id}/adjustments"
 group = "Wire"
-answers = "One spool's weight adjustments and moves: who, when, how much."
+answers = "One spool's history: moves, weight changes, and which header it was mounted on or came off, with who and when."
 not_for = "The spool now: use core_livewire_spool."
-notes = "Live."
+notes = "Live. type MOUNT = went on the header in `header`; UNMOUNT or MOVE with a `header` = came off it. Headers are recorded from 2026-12-16 only, so a null header on an older row means not recorded."
 sample_from = { tool = "core_livewire_spools", field = "data[0].spoolId", param = "id" }
 params.id = "The spool id."
 
